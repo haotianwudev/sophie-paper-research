@@ -1,3 +1,3 @@
 """sophie-paper-research: SOPHIE's paper research plugin (see README.md)."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

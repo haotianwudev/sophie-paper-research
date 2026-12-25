@@ -261,3 +261,18 @@ def test_papers_command_numbered(wiki):
     cmd.run(app, "next")
     assert out[-1].startswith("**Papers: 2**")
     json.dumps(app.papers_listing)
+
+
+def test_cli_status_list_and_dry_run_import(wiki, capsys):
+    from sophie_paper_research.cli import main
+
+    root, home = wiki
+    base = ["--wiki", str(root), "--home", str(home)]
+    assert main(base + ["status"]) == 0 and "**Papers: 2**" in capsys.readouterr().out
+    main(base + ["import"])
+    out = capsys.readouterr().out
+    assert '"fields_set"' in out and "dry run" in out and not (home / "papers" / "history").exists()
+    main(base + ["list"])
+    assert "bates-2008-market-for-crash-risk" in capsys.readouterr().out
+    main(base + ["find", "crash risk", "--offline"])
+    assert "In the library" in capsys.readouterr().out

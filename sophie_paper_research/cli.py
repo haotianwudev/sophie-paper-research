@@ -1,0 +1,89 @@
+"""`sophie-papers`: the paper library from a terminal, without SOPHIE's UI (it reads SOPHIE's settings).
+
+    sophie-papers status                 stages, what next, the backlog
+    sophie-papers list [--stage S] [--area A] [--min-score N]
+    sophie-papers show <slug>            a paper's card and history
+    sophie-papers find "<query>"         library, backlog, Semantic Scholar, arXiv
+    sophie-papers candidates [words] [--topic T]
+    sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
+
+The wiki is SOPHIE_WIKI_DIR (or --wiki), the data folder SOPHIE_HOME (or --home), as in SOPHIE's .env.
+Reading, scoring and writing papers is SOPHIE's job: ask her ("/papers", "score the unscored papers").
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def open_library(wiki: str | None, home: str | None):
+    from sophie_code.config import DEFAULT_HOME, Settings, init_home
+    from sophie_code.extensions.wiki import WikiStore, resolve_wiki_root
+
+    init_home(Path(home).expanduser() if home else DEFAULT_HOME)   # loads SOPHIE's .env
+    s = Settings()
+    root = resolve_wiki_root(wiki or s.wiki_dir, Path.cwd())
+    if root is None:
+        sys.exit("no wiki: set SOPHIE_WIKI_DIR in SOPHIE's .env, pass --wiki, or run inside a wiki folder")
+    from sophie_paper_research.library import Library
+
+    return Library(WikiStore(root), Path(home).expanduser() if home else s.home), s
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="sophie-papers", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--wiki", help="the wiki root (default: SOPHIE_WIKI_DIR)")
+    ap.add_argument("--home", help="SOPHIE's data folder (default: SOPHIE_HOME or ~/sophie-code-cache)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status")
+    ls = sub.add_parser("list")
+    ls.add_argument("--stage", default="")
+    ls.add_argument("--area", default="")
+    ls.add_argument("--min-score", type=int, default=0)
+    ls.add_argument("--limit", type=int, default=50)
+    sh = sub.add_parser("show")
+    sh.add_argument("slug")
+    fd = sub.add_parser("find")
+    fd.add_argument("query")
+    fd.add_argument("--offline", action="store_true", help="library and backlog only")
+    cd = sub.add_parser("candidates")
+    cd.add_argument("words", nargs="*")
+    cd.add_argument("--topic", default="")
+    cd.add_argument("--limit", type=int, default=30)
+    im = sub.add_parser("import")
+    im.add_argument("--yes", action="store_true", help="really import (backs the wiki up first)")
+    a = ap.parse_args(argv)
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    lib, settings = open_library(a.wiki, a.home)
+    from sophie_paper_research.tools import card, make_tools
+
+    tools = {t.name: t for t in make_tools(lib, settings)}
+    if a.cmd == "status":
+        out = tools["papers_status"].invoke({})
+    elif a.cmd == "list":
+        out = tools["paper_list"].invoke({"stage": a.stage, "area": a.area, "min_score": a.min_score, "limit": a.limit})
+    elif a.cmd == "show":
+        p = lib.get(a.slug)
+        out = card(p, lib.index.events(p.slug, 20)) if p else f"no paper {a.slug}"
+    elif a.cmd == "find":
+        out = tools["paper_find"].invoke({"query": a.query, "online": not a.offline})
+    elif a.cmd == "candidates":
+        out = tools["paper_candidates"].invoke({"query": " ".join(a.words), "topic": a.topic, "limit": a.limit})
+    else:
+        from sophie_paper_research.migrate import migrate
+        from sophie_paper_research.tools import candidates_dir
+
+        out = json.dumps(migrate(lib, candidates_dir(lib.home), dry_run=not a.yes), indent=1)
+        if not a.yes:
+            out += "\n(dry run: add --yes to import)"
+    print(out)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

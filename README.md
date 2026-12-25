@@ -1,23 +1,60 @@
 # sophie-paper-research
 
-SOPHIE's paper research plugin: find, fetch, read, summarize, score and backtest research papers, with
-the library kept in an LLM Wiki (quant-wiki). A separate package in its own folder, found by SOPHIE through
-entry points (`sophie_code.plugins` for the tools and `/papers`, `sophie_code.viewer_tabs` for the
-viewer's Papers tab). Installed as sophie-code's `papers` extra (in `all`).
+Paper research for [SOPHIE](https://github.com/haotianwudev/sophie-code), the terminal research agent:
+find, fetch, read, summarize, score and backtest research papers, with the library kept in an LLM Wiki
+(a `wiki/` of Markdown pages plus `raw/` sources).
+
+It is a SOPHIE plugin in its own repo. SOPHIE finds it through two entry points:
+`sophie_code.plugins` (13 `paper_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
+(the viewer's **Papers** tab). It also has a small command line, `sophie-papers`.
+
+## Install
+
+**With SOPHIE** (the usual way): it is SOPHIE's `papers` extra, included in `all`. In the sophie-code repo:
+
+```
+uv sync --all-extras
+```
+
+SOPHIE turns it on whenever a wiki is configured (`SOPHIE_WIKI_DIR` in SOPHIE's `.env`). Then ask SOPHIE,
+e.g. "where are we with the papers?", "add the paper on why puts are expensive", "score the unscored
+papers", "which papers should we test?", or type `/papers`.
+
+**On its own** (to develop or test): this repo pulls SOPHIE from GitHub as a dev dependency.
+
+```
+uv sync
+uv run pytest
+uv run sophie-papers status
+```
+
+## Command line
+
+```
+sophie-papers status                 stages, what to do next, the backlog
+sophie-papers list [--stage S] [--area A] [--min-score N]
+sophie-papers show <slug>            a paper's card and history
+sophie-papers find "<query>"         library, backlog, Semantic Scholar, arXiv (--offline: no web)
+sophie-papers candidates [words] [--topic T]
+sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
+```
+
+It reads SOPHIE's settings (`SOPHIE_WIKI_DIR`, `SOPHIE_HOME`; or `--wiki`, `--home`). Reading, writing
+and scoring papers is done by SOPHIE with the tools.
 
 ## The model
 
 | What | Where | Written by |
 |---|---|---|
-| a paper | a `source` page `wiki/<field>/<slug>.md` in the house template | `paper_save` (the model writes the prose) |
+| a paper | a `source` page `wiki/<field>/<slug>.md` in the house template | `paper_save` (SOPHIE writes the prose) |
 | its state | flat `paper_*` frontmatter on that page (`paper_status`, `paper_score`, `paper_scores`, `paper_runs`, `paper_verdict`, …) | the tools only |
 | its PDF | `raw/papers/<folder>/<slug>.pdf` (append-only) | `paper_fetch` |
 | index, history, backlog | `SOPHIE_HOME/papers/papers.sqlite`: `papers` (rebuilt from the pages), `events`, `scores`, `tests`, `candidates` | the tools |
 | a field's ranking | `synthesis/<field>-paper-review` (options-vol: `synthesis/option-writing-paper-review`) | code, from the index |
-| page backups | `SOPHIE_HOME/papers/history/` (before every rewrite; a tarball before the import) | the tools |
+| page backups | `SOPHIE_HOME/papers/history/` (before every rewrite; a tarball before an import) | the tools |
 
 The page is the truth for a paper's current state; the database keeps what pages cannot: history,
-tests and the ~1,200-row backlog. `sync()` rebuilds the index from the pages at any time.
+tests and the backlog. `sync()` rebuilds the index from the pages at any time.
 
 Stages: candidate → fetched → read → summarized → scored → tested → verdict (never moves back).
 
@@ -32,7 +69,15 @@ Stages: candidate → fetched → read → summarized → scored → tested → 
 Five criteria, 1-5 each, weighted into 0-100 (`score.py` `RUBRIC`): relevance 30%, evidence 25%,
 replicable 20%, risk 15%, novelty 10%. High ≥ 70, Medium ≥ 45, else Low.
 
-## Develop
+## What it uses from SOPHIE
 
-Tests run with SOPHIE's: `uv run pytest` in the sophie-code repo (testpaths include
-`plugins/sophie-paper-research/tests`).
+`sophie_code.extensions.wiki` (`WikiStore`, frontmatter kept by `write_page`), `sophie_code.tools.web.download`,
+`sophie_code.tools.documents.read`, `sophie_code.quant` (for `paper_test`), `sophie_code.extensions.plugins`
+and `sophie_code.extensions.viewer` (`ViewerTab`). SOPHIE v0.27.0 or later.
+
+## Release
+
+Change, test (`uv run pytest`), bump `version` here, commit and push. Then in sophie-code:
+`uv lock --upgrade-package sophie-paper-research` and commit the lock.
+
+MIT licensed.

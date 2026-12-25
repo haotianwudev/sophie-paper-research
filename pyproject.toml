@@ -1,13 +1,24 @@
 [project]
 name = "sophie-paper-research"
-version = "0.1.0"
-description = "Paper research for SOPHIE: find, fetch, read, summarize, score and test research papers in an LLM Wiki."
+version = "0.2.0"
+description = "Paper research for SOPHIE: find, fetch, read, summarize, score and backtest research papers in an LLM Wiki."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-# Runs inside SOPHIE (sophie-code), which provides httpx, langchain-core and the wiki; it is installed as
-# sophie-code's `papers` extra, so it does not depend on sophie-code itself (no cycle).
-dependencies = []
+# What this package imports itself. It runs with SOPHIE (sophie-code), which provides the wiki, the
+# document readers, the quant engines and the plugin API. SOPHIE installs it as its `papers` extra, so
+# sophie-code is NOT a dependency here (that would be a cycle); it is in the dev group below.
+dependencies = [
+    "httpx>=0.27",
+    "langchain-core>=1.0",
+]
+
+[project.urls]
+Repository = "https://github.com/haotianwudev/sophie-paper-research"
+SOPHIE = "https://github.com/haotianwudev/sophie-code"
+
+[project.scripts]
+sophie-papers = "sophie_paper_research.cli:main"
 
 [project.entry-points."sophie_code.plugins"]
 papers = "sophie_paper_research.plugin:load"
@@ -15,9 +26,19 @@ papers = "sophie_paper_research.plugin:load"
 [project.entry-points."sophie_code.viewer_tabs"]
 papers = "sophie_paper_research.viewer:tab"
 
+[dependency-groups]
+# Develop and test on its own: SOPHIE from GitHub (docs: PDF reading; quant: paper_test's runner).
+dev = ["sophie-code[docs,quant]", "pytest>=8"]
+
+[tool.uv.sources]
+sophie-code = { git = "https://github.com/haotianwudev/sophie-code" }
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["sophie_paper_research"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
