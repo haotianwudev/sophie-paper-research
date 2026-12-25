@@ -324,6 +324,7 @@ def test_facts_from_notebooklm(wiki, monkeypatch):
     assert calls[0] == ("create", "Paper library: options-vol") and calls[1] == ("add", "nb-1", f"{slug}.pdf")
     assert calls[2] == ("ask", "nb-1", ["src-1"], True)
     assert "Puts are overpriced [1]." in out and "Would you like" not in out and "Next: paper_score" in out
+    assert "SOPHIE's datasets" in out
     saved = home / "papers" / "facts" / f"{slug}.md"
     assert saved.is_file() and "nb-1/src-1" in saved.read_text(encoding="utf-8")
     state = json.loads((home / "papers" / "notebooklm.json").read_text(encoding="utf-8"))

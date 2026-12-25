@@ -85,6 +85,25 @@ def board(lib: Library, area: str = "") -> str:
     return "\n".join(lines)
 
 
+def datasets_text(settings, detail: bool = False) -> str:
+    """SOPHIE's datasets: names, or (detail) one line each with what it covers, so the model judges
+    `replicable` without going to look."""
+    try:
+        from sophie_code.quant import datasets
+        from sophie_code.quant.home import QuantHome
+
+        ds = datasets.list_datasets(QuantHome.from_settings(settings))
+    except Exception:  # noqa: BLE001 - no quant extra
+        return "unknown (quant extra not installed)"
+    if not ds:
+        return "none registered"
+    if not detail:
+        return ", ".join(d.name for d in ds)
+    from sophie_code.core.text import clip
+
+    return "\n" + "\n".join(f"- {d.name}: {clip(d.description or '', 140)}" for d in ds)
+
+
 def make_tools(lib: Library, settings) -> list:
     store = lib.store
     facts = Facts(lib)
@@ -257,6 +276,10 @@ def make_tools(lib: Library, settings) -> list:
                 + (f" Broken links: {broken}" if broken else "")
                 + (" Next: paper_score." if p.score is None else ""))
 
+    def after_facts() -> str:
+        return (f"\n{FACTS_NEXT}\nSOPHIE's datasets (all there is; no need to look further):"
+                f"{datasets_text(settings, detail=True)}")
+
     @tool
     def paper_facts(slug: str, notebook: str = "", refresh: bool = False) -> str:
         """The paper's facts, each cited, read from its PDF by Google NotebookLM: the claim and its numbers,
@@ -276,7 +299,7 @@ def make_tools(lib: Library, settings) -> list:
             return f"no PDF for {slug} in raw/ (paper_find, paper_fetch first)"
         have = facts.saved(p.pdf)
         if have and not refresh:
-            return have + "\n" + FACTS_NEXT
+            return have + after_facts()
         if not nlm.available():
             return "NotebookLM is not installed (the notebooklm CLI): read the PDF with paper_read instead."
         area = p.area or "unsorted"
@@ -307,7 +330,7 @@ def make_tools(lib: Library, settings) -> list:
             return f"Error asking NotebookLM: {answer}"
         saved = facts.save(p.pdf, p.title, f"{nb}/{sid}", answer)
         lib.index.event(p.slug, "facts", saved.name)
-        return facts.saved(p.pdf) + "\n" + FACTS_NEXT
+        return facts.saved(p.pdf) + after_facts()
 
     @tool
     def paper_score(slug: str, relevance: int, evidence: int, replicable: int, risk: int, novelty: int,
@@ -344,14 +367,7 @@ def make_tools(lib: Library, settings) -> list:
         ps.sort(key=lambda p: -(p.score + 5 * p.scores.get("replicable", 0)))
         if not ps:
             return "no scored, untested papers yet (paper_score some first)"
-        try:
-            from sophie_code.quant import datasets
-            from sophie_code.quant.home import QuantHome
-
-            have = ", ".join(d.name for d in datasets.list_datasets(QuantHome.from_settings(settings))) or "none registered"
-        except Exception:  # noqa: BLE001
-            have = "unknown (quant extra not installed)"
-        out = [f"datasets: {have}"]
+        out = [f"datasets: {datasets_text(settings)}"]
         for p in ps[:limit]:
             page = store.get_page(p.path)
             trading = tpl.section(page.body, "For Our Trading") or tpl.section(page.body, "Relevance to Personal Trading")
