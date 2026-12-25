@@ -82,6 +82,10 @@ def load(ctx):
         return None
     from sophie_code.extensions.plugins import Plugin
 
+    from sophie_code.extensions import wiki
+
+    if hasattr(wiki, "OWNED_PAGES"):   # SOPHIE >= 0.27.3: wiki_write_page refuses paper pages, naming paper_save
+        wiki.OWNED_PAGES["paper_"] = "paper_save (and paper_score / paper_verdict for the code-written sections)"
     lib = Library(WikiStore(root), ctx.settings.home)
     return Plugin(name="papers", tools=make_tools(lib, ctx.settings), ask_before=list(ASK_BEFORE),
                   prompt=prompt(), commands=[_command(lib)])

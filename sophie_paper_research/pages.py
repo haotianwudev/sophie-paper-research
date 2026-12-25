@@ -85,6 +85,10 @@ def replace_section(text: str, name: str, content: str) -> str:
     return text[:anchor.start()] + block + text[anchor.start():] if anchor else text.rstrip() + "\n\n" + block
 
 
+def section_present(text: str, name: str) -> bool:
+    return re.search(rf"^## {re.escape(name)}\s*$", text, re.M) is not None
+
+
 def section(text: str, name: str) -> str:
     m = re.search(rf"^## {re.escape(name)}\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
     return m.group(1).strip() if m else ""

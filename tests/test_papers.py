@@ -143,6 +143,7 @@ def test_import_then_score_save_and_test(wiki, monkeypatch):
     meta, body = parse_frontmatter((root / "wiki" / "options-vol" / "bates-2008-market-for-crash-risk.md").read_text(encoding="utf-8"))
     assert meta["paper_score"] == "80" and "relevance 5" in meta["paper_scores"] and meta["labels"] == ["Research Paper", "Relevance: High"]
     assert "## Score\n**80/100**" in body and body.index("## Score") < body.index("## Notable Citations")
+    assert body.index("## Tests and Verdict") < body.index("## Notable Citations")   # added to an old page
 
     saved = t["paper_save"].invoke({
         "slug": "bates-2008-market-for-crash-risk", "area": "options-vol", "title": "The Market for Crash Risk",
@@ -232,6 +233,11 @@ def test_plugin_loads_with_a_wiki_and_the_viewer_tab(wiki):
     p = plugin.load(ctx)
     assert p.name == "papers" and {"paper_fetch", "paper_save", "papers_import"} == set(p.ask_before)
     assert p.commands[0].name == "/papers" and "relevance" in p.prompt and "30%" in p.prompt
+    from sophie_code.extensions import wiki as wiki_mod
+
+    if hasattr(wiki_mod, "OWNED_PAGES"):   # SOPHIE >= 0.27.3: the wiki tool refuses paper pages
+        assert "paper_save" in wiki_mod.OWNED_PAGES["paper_"]
+        wiki_mod.OWNED_PAGES.pop("paper_")
     assert plugin.load(SimpleNamespace(settings=SimpleNamespace(home=home, wiki_dir=str(root / "nope")), cwd=home)) is None
 
     store = WikiStore(root)

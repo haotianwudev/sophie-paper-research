@@ -91,9 +91,13 @@ def make_tools(lib: Library, settings) -> list:
     def rewrite(p: Paper, body: str | None = None, note: str = "") -> None:
         """Write a paper's page with its current fields (labels keep one `Relevance:` label)."""
         page = store.get_page(p.path)
+        body = page.body if body is None else body
+        if not tpl.section_present(body, "Tests and Verdict"):   # a page written before the template
+            tests, runs = runs_of(p)
+            body = tpl.replace_section(body, "Tests and Verdict", tpl.tests_section(p, tests, runs))
         labels = [x for x in page.labels if not x.lower().startswith("relevance:")]
         labels = (labels or ["Research Paper"]) + ([f"Relevance: {p.relevance}"] if p.relevance else [])
-        store.write_page(path=p.path, title=page.title, body=page.body if body is None else body,
+        store.write_page(path=p.path, title=page.title, body=body,
                          page_type=page.page_type or "source", summary=str(page.raw_frontmatter.get("summary") or ""),
                          labels=labels, topics=page.topics or None, related=page.related or None,
                          sources=page.sources or ([p.pdf] if p.pdf else None), extra=fields(p),
