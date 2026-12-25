@@ -75,6 +75,10 @@ def body(p, parts: dict, citations: list[dict], related: list[str], why: dict | 
     return "\n".join(out)
 
 
+# Written by paper_score (for_research): how the paper can help our research (the studies, not trading).
+RESEARCH_SECTION = "How It Can Help Our Research"
+
+
 def replace_section(text: str, name: str, content: str) -> str:
     """`## name` up to the next `## ` heading replaced by `content`; added before Citations if missing."""
     pat = re.compile(rf"^## {re.escape(name)}\s*$.*?(?=^## |\Z)", re.M | re.S)

@@ -13,7 +13,7 @@ from sophie_paper_research import score as scoring
 from sophie_paper_research import search
 from sophie_paper_research.facts import NEXT as FACTS_NEXT
 from sophie_paper_research.facts import PROMPT as FACTS_PROMPT
-from sophie_paper_research.facts import Facts, notebook_title
+from sophie_paper_research.facts import TEMP_TITLE, clean
 from sophie_paper_research.library import STAGES, Library, Paper, later, slugify, stage_index
 from sophie_paper_research.migrate import migrate, write_review
 
@@ -106,7 +106,6 @@ def datasets_text(settings, detail: bool = False) -> str:
 
 def make_tools(lib: Library, settings) -> list:
     store = lib.store
-    facts = Facts(lib)
 
     def get(slug: str) -> Paper | None:
         return lib.get(slug)
@@ -281,76 +280,50 @@ def make_tools(lib: Library, settings) -> list:
                 f"{datasets_text(settings, detail=True)}")
 
     @tool
-    def paper_facts(slug: str, notebook: str = "", refresh: bool = False, area: str = "") -> str:
+    def paper_facts(slug: str) -> str:
         """The paper's facts, each cited, read from its PDF by Google NotebookLM: the claim and its numbers,
         data and sample, method, out-of-sample, costs, risk, robustness, what replication needs, admitted
-        limits. Call it before paper_score (score from these facts, not from the page alone) and before
-        writing a page. The first call uploads the PDF to its field's notebook and saves the answer; later
-        calls return the saved facts (refresh=True asks again). notebook: only when the tool says the field
-        has none yet: ask the user, then pass the full id of an existing notebook (nlm_list) or "new".
-        area: the paper's wiki field (options-vol, factor-investing, …) when its PDF is still unsorted, so it
-        goes to that field's notebook ("unsorted" is a staging bucket and never gets a notebook)."""
+        limits. Call it before paper_score (score from these facts, not from the page alone) and before writing
+        a page. NotebookLM is used once: a temporary notebook gets the PDF, answers, and is deleted; nothing is
+        saved, so use the facts in this turn."""
         try:
             from sophie_code.extensions import notebooklm as nlm
 
-            nlm.ask  # noqa: B018 - SOPHIE's NotebookLM kit (sophie-code >= 0.28.12)
+            nlm.delete_notebook  # noqa: B018 - SOPHIE's NotebookLM kit
         except (ImportError, AttributeError):
-            return "paper_facts needs sophie-code 0.28.12 or later (its NotebookLM kit): update SOPHIE."
+            return "paper_facts needs SOPHIE's NotebookLM kit (sophie-code 0.28.12 or later): update SOPHIE."
         p = get(slug)
         if p is None or not p.pdf:
             return f"no PDF for {slug} in raw/ (paper_find, paper_fetch first)"
-        have = facts.saved(p.pdf)
-        if have and not refresh:
-            return have + after_facts()
-        # NotebookLM usable at all (installed, starts, signed in)? Before asking the user to pick a notebook.
         ready = getattr(nlm, "ready", None)
         ok, why = ready() if ready else (nlm.available(), "NotebookLM is not installed (the notebooklm CLI).")
         if not ok:
-            return (f"NotebookLM can't be used right now: {why}\nFor this paper, read the PDF with paper_read instead "
-                    "(paper_score then notes it was scored without paper_facts).")
-        area = (area.strip().lower() or p.area or "").strip()
-        fields = sorted(k for k in lib.store.categories() if k != "synthesis")
-        if area in ("", "unsorted"):
-            return (f"{p.slug} has no field yet: its PDF is unsorted, a staging bucket that never gets a notebook. "
-                    f"Pass the paper's wiki field: paper_facts('{p.slug}', area='<field>'), one of {', '.join(fields)}.")
-        if fields and area not in fields:
-            return f"no wiki field {area!r}: use one of {', '.join(fields)}"
-        nb = facts.notebook(area)
-        choice = notebook.strip()
-        if choice == "new":
-            ok, nb = nlm.create(notebook_title(area))
-            if not ok:
-                return f"Error creating the notebook: {nb}"
-            facts.set_notebook(area, nb)
-        elif choice:
-            nb = choice
-            facts.set_notebook(area, nb)
-        if not nb:
-            return (f"No NotebookLM notebook for the field {area} yet. Ask the user which to use: an existing one "
-                    f"(nlm_list; then paper_facts('{p.slug}', notebook='<full id>')) or a new one named "
-                    f"'{notebook_title(area)}' (paper_facts('{p.slug}', notebook='new')).")
-        src = facts.source(p.pdf)
-        sid = src.split("/", 1)[1] if src.startswith(nb + "/") else ""
-        if not sid:
+            return f"NotebookLM can't be used right now: {why}\nFor this paper, read the PDF with paper_read instead."
+        ok, nb = nlm.create(TEMP_TITLE.format(slug=p.slug))
+        if not ok:
+            return f"Error creating a temporary NotebookLM notebook: {nb}\nRead the PDF with paper_read instead."
+        try:
             ok, sid = nlm.add_file(nb, lib.root / p.pdf, title=p.slug)
             if not ok:
-                return f"Error uploading {p.pdf} to NotebookLM: {sid}"
-            facts.set_source(p.pdf, nb, sid)
-            lib.index.event(p.slug, "uploaded", f"notebooklm {nb[:8]}/{sid[:8]}")
-        ok, answer = nlm.ask(FACTS_PROMPT, nb, sources=[sid], new=True)
-        if not ok:
-            return f"Error asking NotebookLM: {answer}"
-        saved = facts.save(p.pdf, p.title, f"{nb}/{sid}", answer)
-        lib.index.event(p.slug, "facts", saved.name)
-        return facts.saved(p.pdf) + after_facts()
+                return f"Error uploading {p.pdf} to NotebookLM: {sid}\nRead the PDF with paper_read instead."
+            ok, answer = nlm.ask(FACTS_PROMPT, nb, sources=[sid])
+            if not ok:
+                return f"Error asking NotebookLM: {answer}\nRead the PDF with paper_read instead."
+        finally:
+            nlm.delete_notebook(nb)   # one-time use: nothing of NotebookLM is kept
+        lib.index.event(p.slug, "facts", "NotebookLM, temporary notebook (deleted)")
+        return clean(answer) + after_facts()
 
     @tool
     def paper_score(slug: str, relevance: int, evidence: int, replicable: int, risk: int, novelty: int,
-                    why: dict) -> str:
+                    why: dict, for_research: str) -> str:
         """Score a paper you have read, each criterion a whole number 1-5, with a short reason per criterion
         in `why` ({"relevance": "...", ...}). The 0-100 total is computed from the rubric in your
         instructions; it is stored on the page (Score section, paper_score) and in the score history, and the
-        review table is re-ranked. Score again whenever you learn more (e.g. after a backtest)."""
+        review table is re-ranked. Score again whenever you learn more (e.g. after a backtest).
+        for_research: how this paper can help our research: which study or rule it informs (supports,
+        contradicts, refines), what to test next and how, which data or feature it suggests we add; a few
+        plain lines, concrete. "No direct use" when it has none. Written as the page's section "How It Can Help Our Research"."""
         p = get(slug)
         if p is None or not p.path:
             return f"no page for {slug}: paper_save it first"
@@ -358,16 +331,19 @@ def make_tools(lib: Library, settings) -> list:
         err = scoring.check(s)
         if err:
             return f"Error: {err}"
+        if not for_research.strip():
+            return "Error: for_research is needed: how this paper can help our research (or 'No direct use')."
         p.scores, p.score = s, scoring.total(s)
         p.relevance = scoring.relevance_grade(p.score)
         p.status = later(p.status, "scored")
         page = store.get_page(p.path)
-        rewrite(p, tpl.replace_section(page.body, "Score", tpl.score_section(p, why)), note=f"Scored {p.path}: {p.score}")
+        body = tpl.replace_section(page.body, "Score", tpl.score_section(p, why))
+        body = tpl.replace_section(body, tpl.RESEARCH_SECTION, for_research)
+        rewrite(p, body, note=f"Scored {p.path}: {p.score}")
         lib.index.add_score(p.slug, p.score, s, why or {})
         lib.index.event(p.slug, "scored", str(p.score))
         write_review(lib, p.area, lib.sync())
-        hint = "" if facts.saved(p.pdf) or not p.pdf else " (scored without paper_facts: its cited facts make a firmer score)"
-        return f"{p.slug}: {p.score}/100 ({p.relevance}); review re-ranked.{hint}"
+        return f"{p.slug}: {p.score}/100 ({p.relevance}); '{tpl.RESEARCH_SECTION}' written; review re-ranked."
 
     @tool
     def paper_ideas(limit: int = 5, area: str = "") -> str:

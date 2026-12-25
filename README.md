@@ -52,8 +52,6 @@ and scoring papers is done by SOPHIE with the tools.
 | index, history, backlog | `SOPHIE_HOME/papers/papers.sqlite`: `papers` (rebuilt from the pages), `events`, `scores`, `tests`, `candidates` | the tools |
 | a field's ranking | `synthesis/<field>-paper-review` (options-vol: `synthesis/option-writing-paper-review`) | code, from the index |
 | page backups | `SOPHIE_HOME/papers/history/` (before every rewrite; a tarball before an import) | the tools |
-| a paper's facts | `SOPHIE_HOME/papers/facts/<pdf stem>.md`: NotebookLM's cited answer to a fixed nine-part question | `paper_facts` |
-| NotebookLM state | `SOPHIE_HOME/papers/notebooklm.json`: one notebook per field, each uploaded PDF's source id | `paper_facts` |
 
 Paper pages belong to the plugin: it claims the `paper_` prefix in SOPHIE's `wiki.OWNED_PAGES`, so the
 generic `wiki_write_page` refuses them and names `paper_save` (SOPHIE ≥ 0.27.3). `paper_save(pdf=...)`
@@ -75,14 +73,16 @@ Stages: candidate → fetched → read → summarized → scored → tested → 
 `paper_facts(slug)` has Google NotebookLM read the whole PDF and answer a fixed nine-part question (claim and
 numbers, data, method, out of sample, costs, risk, robustness, replication, limits) from that paper only, each
 fact cited. The model scores and writes pages from those facts: scored from its page alone, Bondarenko 2014 got 94;
-from its facts, 70. Each field has one notebook ("Paper library: <field>"); the first is made only after the
-user says so (`notebook="new"`, or the full id of an existing one). A PDF is uploaded once and its facts are
-saved, so asking again costs nothing (`refresh=True` asks NotebookLM again). It uses SOPHIE's NotebookLM kit
-(`sophie_code.extensions.notebooklm`: `create`, `add_file`, `ask`; sophie-code >= 0.28.12) and needs the
-`notebooklm` CLI, signed in. It checks that first (`ready()`, sophie-code >= 0.28.19): when NotebookLM can't be used
-(not signed in, or the CLI fails to start, e.g. Windows 0xC0000142) it says why and to use `paper_read`, instead of
-asking for a notebook. A PDF still unsorted (at the root of `raw/papers/`) needs `area=` (its wiki field):
-`unsorted` is a staging bucket and never gets a notebook.
+from its facts, 70. **NotebookLM is used once and nothing of it is kept:** a temporary notebook ("SOPHIE temp:
+<slug>") gets the PDF, answers, and is deleted at once (also when something fails); no notebook or source ids,
+no saved facts. What matters ends up on the paper's page. It uses SOPHIE's NotebookLM kit
+(`sophie_code.extensions.notebooklm`) and needs the `notebooklm` CLI, signed in; otherwise read the PDF with
+`paper_read`.
+
+## How it can help our research
+
+Every `paper_score` takes `for_research`: how the paper can help our research (which study or rule it informs,
+what to test next, what data or feature to add), written as the page's "How It Can Help Our Research" section.
 
 ## Score
 

@@ -20,8 +20,10 @@ Stages: {stages}.
 **Regenerate an old page:** `wiki_read` the old page, `paper_read` the PDF, then `paper_save` in the template;
 keep every fact and number of the old page that the paper supports, drop padding and repetition.
 **Facts first:** `paper_facts` has NotebookLM read the whole PDF and return its facts, each cited (claim and
-numbers, data, out-of-sample, costs, risk, replication, limits). Score and write pages from those facts, not
-from an old page alone; it asks the user before a field's first notebook is made.
+numbers, data, out-of-sample, costs, risk, replication, limits). NotebookLM is used once: nothing of it is kept, so
+use the facts in the same turn. Score and write pages from them, not from an old page alone.
+**What it means for us:** every `paper_score` writes `for_research`, how the paper can help our research (which
+study or rule it informs, what to test next, what data or feature to add): the page's "How It Can Help Our Research".
 **Score** each criterion 1-5 with a reason ({rubric_weights}); be strict, most papers are not a 5:
 {rubric}
 **Strategy ideas:** `paper_ideas` → draft a spec with `backtest_guide` → `paper_test` (the run is linked to
