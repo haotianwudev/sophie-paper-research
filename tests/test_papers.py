@@ -170,8 +170,18 @@ def test_import_then_score_save_and_test(wiki, monkeypatch):
     p = lib.get("bates-2008-market-for-crash-risk")
     assert p.runs == ["abc123"] and p.status == "verdict" and p.holds == "partly"
     assert [e["kind"] for e in lib.index.events("bates-2008-market-for-crash-risk")][:3] == ["verdict", "tested", "summarized"]
+    out = t["paper_save"].invoke({
+        "slug": "fama-french-2014-five-factor-model", "area": "factor-investing", "title": "A Five-Factor Asset Pricing Model",
+        "summary": "Five factors.", "overview": "o", "claim": "c", "method": "m", "results": "r", "trading": "t",
+        "pdf": "raw/papers/A Five-Factor Model - Fama, French (2014).pdf"})
+    assert out.startswith("saved factor-investing/fama-french-2014-five-factor-model")
+    slugs = {p.slug: p for p in lib.papers()}
+    assert "a-five-factor-model-fama-french-2014" not in slugs                       # no longer a page-less PDF
+    assert slugs["fama-french-2014-five-factor-model"].pdf == "raw/papers/A Five-Factor Model - Fama, French (2014).pdf"
+    assert t["paper_save"].invoke({"slug": "x", "area": "a", "title": "X", "summary": "s", "overview": "o", "claim": "c",
+                                   "method": "m", "results": "r", "trading": "t", "pdf": "raw/nope.pdf"}).startswith("Error")
     status = t["papers_status"].invoke({})
-    assert "verdict 1" in status and "fetched 1" in status and "backlog" in status
+    assert "verdict 1" in status and "summarized 1" in status and "backlog" in status
     assert "bates-2008" in t["paper_list"].invoke({"min_score": 50})
 
 

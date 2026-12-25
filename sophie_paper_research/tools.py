@@ -196,7 +196,7 @@ def make_tools(lib: Library, settings) -> list:
     def paper_save(slug: str, area: str, title: str, summary: str, overview: str, claim: str, method: str,
                    results: str, trading: str, authors: str = "", year: str = "", venue: str = "", link: str = "",
                    doi: str = "", citations: list[dict] | None = None, related: list[str] | None = None,
-                   topics: list[str] | None = None) -> str:
+                   topics: list[str] | None = None, pdf: str = "") -> str:
         """Write (or regenerate) a paper's page in the house template, after reading the paper.
         summary: one sentence. overview: 2-5 plain lines. claim: the testable claim, one paragraph a backtest
         could check. method: data, sample period, method. results: the key numbers, exactly as the paper
@@ -204,17 +204,22 @@ def make_tools(lib: Library, settings) -> list:
         tested. citations: [{"title", "authors", "year", "why"}] worth following up (they join the backlog).
         related: wiki paths to link (concept pages, e.g. options-vol/variance-risk-premium). The score, tests
         and review table are kept and written by code. Regenerating an old page: read it first
-        (wiki_read) and keep every fact and number it has that the paper supports."""
+        (wiki_read) and keep every fact and number it has that the paper supports. pdf: a PDF already in
+        raw/ under another name (as papers_status / paper_list show it, e.g. "raw/papers/Some Title (2018).pdf")
+        to attach to this page; raw/ files are never renamed."""
         slug = slugify(slug)
         old = get(slug)
+        raw_pdf = pdf.strip().replace("\\", "/").lstrip("/")
+        if raw_pdf and not (raw_pdf.startswith("raw/") and (lib.root / raw_pdf).is_file()):
+            return f"Error: no file {raw_pdf} in the wiki's raw/ (give the path papers_status or paper_list shows)"
         path = old.path if old and old.path else f"{area.strip()}/{slug}"
         if old and old.path:
             lib.backup(old.path)
         p = old or Paper(slug=slug, path=path, title=title, area=area.strip())
         if not (old and old.path):
             p.area = area.strip()   # a PDF with no page yet takes the field it is saved under
-        pdf = p.pdf or (lib.pdf_target(p.area, slug).relative_to(lib.root).as_posix()
-                        if lib.pdf_target(p.area, slug).is_file() else "")
+        pdf = raw_pdf or p.pdf or (lib.pdf_target(p.area, slug).relative_to(lib.root).as_posix()
+                                   if lib.pdf_target(p.area, slug).is_file() else "")
         p.path, p.title, p.pdf, p.claim = path, title, pdf, claim.strip()
         p.authors, p.year = authors or p.authors, str(year or p.year)
         p.venue, p.link, p.doi = venue or p.venue, link or p.link, doi or p.doi
