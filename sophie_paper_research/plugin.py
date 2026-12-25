@@ -16,9 +16,12 @@ Stages: {stages}.
 
 **Where are we / what next:** `papers_status` (counts, next steps, backlog, recent activity); `paper_list`.
 **Add a paper:** `paper_find` (library, backlog, Semantic Scholar + arXiv) → `paper_fetch` the PDF →
-`paper_read` it in page ranges, all of it that matters → `paper_save` → `paper_score`.
+`paper_facts` (or `paper_read` it in page ranges) → `paper_save` → `paper_score`.
 **Regenerate an old page:** `wiki_read` the old page, `paper_read` the PDF, then `paper_save` in the template;
 keep every fact and number of the old page that the paper supports, drop padding and repetition.
+**Facts first:** `paper_facts` has NotebookLM read the whole PDF and return its facts, each cited (claim and
+numbers, data, out-of-sample, costs, risk, replication, limits). Score and write pages from those facts, not
+from an old page alone; it asks the user before a field's first notebook is made.
 **Score** each criterion 1-5 with a reason ({rubric_weights}); be strict, most papers are not a 5:
 {rubric}
 **Strategy ideas:** `paper_ideas` → draft a spec with `backtest_guide` → `paper_test` (the run is linked to

@@ -11,11 +11,12 @@ from __future__ import annotations
 RUBRIC = (
     ("relevance", 30, "directly about a strategy the user trades or researches (e.g. SPX option writing)",
      "unrelated to the user's markets and horizons"),
-    ("evidence", 25, "long sample, out-of-sample or several markets, costs included, robust to choices",
-     "short sample, in-sample only, no costs, fragile"),
-    ("replicable", 20, "testable now with SOPHIE's datasets and engines (say which)",
+    ("evidence", 25, "long sample, a real holdout or several markets, results after costs, significance "
+     "reported, robust to choices", "short sample, in-sample only, before costs, fragile"),
+    ("replicable", 20, "reproducible now with SOPHIE's datasets and engines for the paper's own market and period "
+     "(say which); 3 = the idea is testable on our data but for another market or period, or needs custom code",
      "needs data or tools we do not have"),
-    ("risk", 15, "losses, tails, drawdowns, capacity and when it fails are spelled out",
+    ("risk", 15, "drawdowns, tail losses, costs and capacity measured with numbers, and when it fails",
      "risk not discussed"),
     ("novelty", 10, "a new, non-obvious idea or result", "restates well-known results"),
 )

@@ -241,8 +241,9 @@ def test_plugin_loads_with_a_wiki_and_the_viewer_tab(wiki):
     root, home = wiki
     ctx = SimpleNamespace(settings=SimpleNamespace(home=home, wiki_dir=str(root), project=None), cwd=root, llm=None)
     p = plugin.load(ctx)
-    assert p.name == "papers" and {"paper_fetch", "paper_save", "papers_import"} == set(p.ask_before)
+    assert p.name == "papers" and {"paper_fetch", "paper_save", "papers_import", "paper_facts"} == set(p.ask_before)
     assert p.commands[0].name == "/papers" and "relevance" in p.prompt and "30%" in p.prompt
+    assert "paper_facts" in p.prompt and "paper's own market and period" in p.prompt
     from sophie_code.extensions import wiki as wiki_mod
 
     assert "paper_save" in wiki_mod.OWNED_PAGES["paper_"]   # the wiki tool refuses paper pages
@@ -298,3 +299,41 @@ def test_cli_status_list_and_dry_run_import(wiki, capsys):
     assert "bates-2008-market-for-crash-risk" in capsys.readouterr().out
     main(base + ["find", "crash risk", "--offline"])
     assert "In the library" in capsys.readouterr().out
+
+
+def test_facts_from_notebooklm(wiki, monkeypatch):
+    """paper_facts: asks the user before a field's first notebook, uploads the PDF once, asks from that
+    source only, saves the cited answer (without NotebookLM's closing offer) and reuses it."""
+    from sophie_code.extensions import notebooklm as nlm
+
+    root, home = wiki
+    lib = Library(WikiStore(root), home)
+    calls = []
+    monkeypatch.setattr(nlm, "available", lambda: True, raising=False)
+    monkeypatch.setattr(nlm, "create", lambda title: (calls.append(("create", title)), (True, "nb-1"))[1], raising=False)
+    monkeypatch.setattr(nlm, "add_file", lambda nb, path, title="", wait=600: (calls.append(("add", nb, Path(path).name)),
+                                                                                (True, "src-1"))[1], raising=False)
+    monkeypatch.setattr(nlm, "ask", lambda q, nb, sources=(), new=False: (calls.append(("ask", nb, list(sources), new)), (
+        True, "### 1. Claim\nPuts are overpriced [1].\n\n---\n\n\U0001f50d Would you like to dig into the method?"))[1],
+        raising=False)
+    t = tools_for(lib, home)
+    slug = "bates-2008-market-for-crash-risk"
+    out = t["paper_facts"].invoke({"slug": slug})
+    assert "No NotebookLM notebook for the field options-vol" in out and "notebook='new'" in out and not calls
+    out = t["paper_facts"].invoke({"slug": slug, "notebook": "new"})
+    assert calls[0] == ("create", "Paper library: options-vol") and calls[1] == ("add", "nb-1", f"{slug}.pdf")
+    assert calls[2] == ("ask", "nb-1", ["src-1"], True)
+    assert "Puts are overpriced [1]." in out and "Would you like" not in out and "Next: paper_score" in out
+    saved = home / "papers" / "facts" / f"{slug}.md"
+    assert saved.is_file() and "nb-1/src-1" in saved.read_text(encoding="utf-8")
+    state = json.loads((home / "papers" / "notebooklm.json").read_text(encoding="utf-8"))
+    assert state["notebooks"] == {"options-vol": "nb-1"} and state["sources"][f"raw/papers/option-writing/{slug}.pdf"] == "nb-1/src-1"
+    n = len(calls)
+    assert "Puts are overpriced" in t["paper_facts"].invoke({"slug": slug}) and len(calls) == n       # saved: not asked again
+    t["paper_facts"].invoke({"slug": slug, "refresh": True})
+    assert calls[n:] == [("ask", "nb-1", ["src-1"], True)]                                          # asked again, no re-upload
+    assert [e["kind"] for e in lib.index.events(slug)][:3] == ["facts", "facts", "uploaded"]
+    out = t["paper_score"].invoke({"slug": slug, "relevance": 5, "evidence": 3, "replicable": 3, "risk": 3, "novelty": 4,
+                                   "why": {}})
+    assert "without paper_facts" not in out
+    assert "no PDF" in t["paper_facts"].invoke({"slug": "nope"})

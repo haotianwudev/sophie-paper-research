@@ -5,7 +5,7 @@ find, fetch, read, summarize, score and backtest research papers, with the libra
 (a `wiki/` of Markdown pages plus `raw/` sources).
 
 It is a SOPHIE plugin in its own repo. SOPHIE finds it through two entry points:
-`sophie_code.plugins` (13 `paper_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
+`sophie_code.plugins` (14 `paper_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
 (the viewer's **Papers** tab). It also has a small command line, `sophie-papers`.
 
 ## Install
@@ -52,6 +52,8 @@ and scoring papers is done by SOPHIE with the tools.
 | index, history, backlog | `SOPHIE_HOME/papers/papers.sqlite`: `papers` (rebuilt from the pages), `events`, `scores`, `tests`, `candidates` | the tools |
 | a field's ranking | `synthesis/<field>-paper-review` (options-vol: `synthesis/option-writing-paper-review`) | code, from the index |
 | page backups | `SOPHIE_HOME/papers/history/` (before every rewrite; a tarball before an import) | the tools |
+| a paper's facts | `SOPHIE_HOME/papers/facts/<pdf stem>.md`: NotebookLM's cited answer to a fixed nine-part question | `paper_facts` |
+| NotebookLM state | `SOPHIE_HOME/papers/notebooklm.json`: one notebook per field, each uploaded PDF's source id | `paper_facts` |
 
 Paper pages belong to the plugin: it claims the `paper_` prefix in SOPHIE's `wiki.OWNED_PAGES`, so the
 generic `wiki_write_page` refuses them and names `paper_save` (SOPHIE ≥ 0.27.3). `paper_save(pdf=...)`
@@ -65,13 +67,26 @@ Stages: candidate → fetched → read → summarized → scored → tested → 
 ## Tools (* asks first)
 
 `papers_status`, `paper_list`, `paper_find` (library + backlog + Semantic Scholar + arXiv), `paper_fetch`*,
-`paper_read`, `paper_save`*, `paper_score`, `paper_ideas`, `paper_test`, `paper_verdict`,
+`paper_read`, `paper_facts`*, `paper_save`*, `paper_score`, `paper_ideas`, `paper_test`, `paper_verdict`,
 `paper_candidates`, `paper_candidate`, `papers_import`*.
+
+## Facts from NotebookLM
+
+`paper_facts(slug)` has Google NotebookLM read the whole PDF and answer a fixed nine-part question (claim and
+numbers, data, method, out of sample, costs, risk, robustness, replication, limits) from that paper only, each
+fact cited. The model scores and writes pages from those facts: scored from its page alone, Bondarenko 2014 got 94;
+from its facts, 70. Each field has one notebook ("Paper library: <field>"); the first is made only after the
+user says so (`notebook="new"`, or the full id of an existing one). A PDF is uploaded once and its facts are
+saved, so asking again costs nothing (`refresh=True` asks NotebookLM again). It uses SOPHIE's NotebookLM kit
+(`sophie_code.extensions.notebooklm`: `create`, `add_file`, `ask`; sophie-code >= 0.28.12) and needs the
+`notebooklm` CLI, signed in.
 
 ## Score
 
 Five criteria, 1-5 each, weighted into 0-100 (`score.py` `RUBRIC`): relevance 30%, evidence 25%,
-replicable 20%, risk 15%, novelty 10%. High ≥ 70, Medium ≥ 45, else Low.
+replicable 20%, risk 15%, novelty 10%. High ≥ 70, Medium ≥ 45, else Low. Replicable 5 means
+reproducible with SOPHIE's data for the paper's own market and period (3: testable only on another market or
+period, or with custom code); risk wants numbers on drawdowns, tail losses, costs and capacity.
 
 ## What it uses from SOPHIE
 
