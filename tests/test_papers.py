@@ -134,7 +134,7 @@ def test_import_then_score_save_and_test(wiki, monkeypatch):
     assert "[[options-vol/bates-2008-market-for-crash-risk|The Market for Crash Risk]]" in review
     assert migrate(lib, home / "projects" / "paper-library" / "candidates")["fields_set"] == 0     # runs once
 
-    t = tools_for(lib, home)
+    t = tools_for(lib, home, provider="deepseek", model="deepseek-v4-pro")
     assert "Error" in t["paper_score"].invoke({"slug": "bates-2008-market-for-crash-risk", "relevance": 9, "evidence": 4,
                                                "replicable": 4, "risk": 4, "novelty": 3, "why": {},
                                                "for_research": "x"})
@@ -147,6 +147,7 @@ def test_import_then_score_save_and_test(wiki, monkeypatch):
     assert "## Score\n**80/100**" in body and body.index("## Score") < body.index("## Notable Citations")
     assert body.index("## Tests and Verdict") < body.index("## Notable Citations")   # added to an old page
     assert "## How It Can Help Our Research\nInforms B1" in body
+    assert meta["paper_scored_by"] == "deepseek/deepseek-v4-pro" and "(High relevance) · scored by deepseek/deepseek-v4-pro" in body
 
     saved = t["paper_save"].invoke({
         "slug": "bates-2008-market-for-crash-risk", "area": "options-vol", "title": "The Market for Crash Risk",
@@ -159,6 +160,8 @@ def test_import_then_score_save_and_test(wiki, monkeypatch):
     meta, body = parse_frontmatter((root / "wiki" / "options-vol" / "bates-2008-market-for-crash-risk.md").read_text(encoding="utf-8"))
     assert meta["paper_score"] == "80" and meta["paper_status"] == "scored"               # a re-save keeps the stage
     assert "## Testable Claim\nSelling OTM SPX puts" in body and "- [[options-vol/tail-risk-skew|Tail Risk]]" in body and "| relevance | 30% | 5/5 | SPX puts |" in body
+    assert meta["paper_written_by"] == "deepseek/deepseek-v4-pro" and "- **Written by:** deepseek/deepseek-v4-pro" in body
+    assert meta["paper_scored_by"] == "deepseek/deepseek-v4-pro"                            # a re-save keeps who scored
     assert list((home / "papers" / "history").rglob("*.md"))                                 # the old page was backed up
     assert lib.index.candidates(query="expected option returns")
 
@@ -172,6 +175,8 @@ def test_import_then_score_save_and_test(wiki, monkeypatch):
     t["paper_verdict"].invoke({"slug": "bates-2008-market-for-crash-risk", "verdict": "holds before 2018 (run abc123)", "holds": "partly"})
     p = lib.get("bates-2008-market-for-crash-risk")
     assert p.runs == ["abc123"] and p.status == "verdict" and p.holds == "partly"
+    assert p.verdict_by == p.written_by == "deepseek/deepseek-v4-pro"
+    assert lib.index.events("bates-2008-market-for-crash-risk")[0]["detail"] == "partly by deepseek/deepseek-v4-pro"
     assert [e["kind"] for e in lib.index.events("bates-2008-market-for-crash-risk")][:3] == ["verdict", "tested", "summarized"]
     out = t["paper_save"].invoke({
         "slug": "fama-french-2014-five-factor-model", "area": "factor-investing", "title": "A Five-Factor Asset Pricing Model",

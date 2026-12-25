@@ -81,11 +81,14 @@ class Paper:
     holds: str = ""               # yes / partly / no
     summary: str = ""
     updated: str = ""
+    written_by: str = ""          # provider/model that wrote the page (paper_save)
+    scored_by: str = ""           # ... that scored it (paper_score)
+    verdict_by: str = ""          # ... that gave the verdict (paper_verdict)
 
     def row(self) -> dict:
         return {k: getattr(self, k) for k in ("slug", "path", "title", "area", "status", "authors", "year", "venue",
                                              "link", "doi", "pdf", "score", "relevance", "claim", "note", "verdict",
-                                             "holds", "summary", "updated")} | {
+                                             "holds", "summary", "updated", "written_by", "scored_by", "verdict_by")} | {
             "scores": self.scores, "runs": self.runs}
 
 
@@ -140,6 +143,8 @@ def from_page(page, root: Path) -> Paper:
         relevance=relevance, claim=str(m.get("paper_claim") or ""), note=str(m.get("paper_note") or ""),
         runs=[str(r) for r in (m.get("paper_runs") or []) if str(r).strip()] if isinstance(m.get("paper_runs"), list) else [],
         verdict=str(m.get("paper_verdict") or ""), holds=str(m.get("paper_holds") or ""),
+        written_by=str(m.get("paper_written_by") or ""), scored_by=str(m.get("paper_scored_by") or ""),
+        verdict_by=str(m.get("paper_verdict_by") or ""),
         summary=page.summary, updated=str(m.get("date") or ""))
 
 

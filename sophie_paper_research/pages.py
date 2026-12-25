@@ -28,7 +28,8 @@ def header(p) -> str:
     link = f"[{p.link}]({p.link})" if p.link.startswith("http") else (p.link or "not known")
     pdf = f"`{p.pdf}`" if p.pdf else "not in raw/ yet"
     return "\n".join([f"- **Authors:** {p.authors or 'not known'}", f"- **Year:** {year or 'not known'}",
-                      f"- **Link:** {link}", f"- **PDF:** {pdf}"])
+                      f"- **Link:** {link}", f"- **PDF:** {pdf}"]
+                     + ([f"- **Written by:** {p.written_by}"] if getattr(p, "written_by", "") else []))
 
 
 def score_section(p, why: dict | None = None) -> str:
@@ -38,7 +39,8 @@ def score_section(p, why: dict | None = None) -> str:
     for k, w, *_ in scoring.RUBRIC:
         if k in p.scores:
             rows.append(f"| {k} | {w}% | {p.scores[k]}/5 | {(why or {}).get(k, '').replace('|', '/')} |")
-    return f"**{p.score}/100** ({p.relevance or scoring.relevance_grade(p.score or 0)} relevance)\n\n" + "\n".join(rows)
+    by = f" · scored by {p.scored_by}" if getattr(p, "scored_by", "") else ""
+    return f"**{p.score}/100** ({p.relevance or scoring.relevance_grade(p.score or 0)} relevance){by}\n\n" + "\n".join(rows)
 
 
 def tests_section(p, tests: list[dict], runs: dict) -> str:
@@ -52,7 +54,8 @@ def tests_section(p, tests: list[dict], runs: dict) -> str:
         lines.append(f"- run `{t['run_id']}` {t['name']}: " + (", ".join(b for b in bits if b) or "see the Runs tab")
                      + (f" — tests: {t['claim']}" if t.get("claim") else ""))
     if p.verdict:
-        lines.append(f"\n**Verdict** ({p.holds or 'open'}): {p.verdict}")
+        by = f" (by {p.verdict_by})" if getattr(p, "verdict_by", "") else ""
+        lines.append(f"\n**Verdict** ({p.holds or 'open'}): {p.verdict}{by}")
     return "\n".join(lines)
 
 

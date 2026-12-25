@@ -62,6 +62,8 @@ tests and the backlog. `sync()` rebuilds the index from the pages at any time.
 
 Stages: candidate → fetched → read → summarized → scored → tested → verdict (never moves back).
 
+Every page says which model did the research: `paper_save`, `paper_score` and `paper_verdict` write the model SOPHIE runs on (`provider/model`, current after `/model`) into `paper_written_by`, `paper_scored_by` and `paper_verdict_by`, show it on the page ("Written by", "scored by", the verdict's "by"), and add it to the history event. A re-save keeps who scored; scoring again replaces it.
+
 ## Tools (* asks first)
 
 `papers_status`, `paper_list`, `paper_find` (library + backlog + Semantic Scholar + arXiv), `paper_fetch`*,

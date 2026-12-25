@@ -31,7 +31,8 @@ def fields(p: Paper) -> dict:
          "paper_link": p.link, "paper_doi": p.doi, "paper_pdf": p.pdf, "paper_claim": p.claim,
          "paper_relevance": p.relevance, "paper_note": p.note, "paper_verdict": p.verdict, "paper_holds": p.holds,
          "paper_score": p.score, "paper_scores": scoring.as_list(p.scores) if p.scores else None,
-         "paper_runs": p.runs or None}
+         "paper_runs": p.runs or None, "paper_written_by": p.written_by, "paper_scored_by": p.scored_by,
+         "paper_verdict_by": p.verdict_by}
     return {k: (v if v not in ("", [], None) else None) for k, v in f.items()}
 
 
@@ -104,8 +105,15 @@ def datasets_text(settings, detail: bool = False) -> str:
     return "\n" + "\n".join(f"- {d.name}: {clip(d.description or '', 140)}" for d in ds)
 
 
+def model_name(settings) -> str:
+    """The model SOPHIE runs on, as provider/model (the agent is rebuilt on /model, so this is current)."""
+    provider, model = getattr(settings, "provider", "") or "", getattr(settings, "model", "") or ""
+    return f"{provider}/{model}" if provider and model else (model or provider or "unknown")
+
+
 def make_tools(lib: Library, settings) -> list:
     store = lib.store
+    model = model_name(settings)
 
     def get(slug: str) -> Paper | None:
         return lib.get(slug)
@@ -273,6 +281,7 @@ def make_tools(lib: Library, settings) -> list:
         p.authors, p.year = authors or p.authors, str(year or p.year)
         p.venue, p.link, p.doi = venue or p.venue, link or p.link, doi or p.doi
         p.status = later(p.status if old else "fetched", "summarized")
+        p.written_by = model
         pages_now = store.load_pages()
         keep = [r.strip().removesuffix(".md") for r in (related or []) if r.strip().removesuffix(".md") in pages_now]
         dropped = [r for r in (related or []) if r.strip().removesuffix(".md") not in pages_now]
@@ -293,7 +302,7 @@ def make_tools(lib: Library, settings) -> list:
                                             year=str(c.get("year", "")), why=c.get("why", ""), topic=p.area,
                                             surfaced_by=slug) for c in citations or [])
         lib.index.close_candidate_by_title(title, slug)
-        lib.index.event(slug, "summarized", "regenerated" if old and old.path else "new page")
+        lib.index.event(slug, "summarized", ("regenerated" if old and old.path else "new page") + f" by {model}")
         write_review(lib, p.area, lib.sync())
         lint = store.lint()
         broken = [b for b in lint["broken_links"] if b.startswith(path)]
@@ -366,12 +375,13 @@ def make_tools(lib: Library, settings) -> list:
         p.scores, p.score = s, scoring.total(s)
         p.relevance = scoring.relevance_grade(p.score)
         p.status = later(p.status, "scored")
+        p.scored_by = model
         page = store.get_page(p.path)
         body = tpl.replace_section(page.body, "Score", tpl.score_section(p, why))
         body = tpl.replace_section(body, tpl.RESEARCH_SECTION, for_research)
         rewrite(p, body, note=f"Scored {p.path}: {p.score}")
         lib.index.add_score(p.slug, p.score, s, why or {})
-        lib.index.event(p.slug, "scored", str(p.score))
+        lib.index.event(p.slug, "scored", f"{p.score} by {model}")
         write_review(lib, p.area, lib.sync())
         return f"{p.slug}: {p.score}/100 ({p.relevance}); '{tpl.RESEARCH_SECTION}' written; review re-ranked."
 
@@ -438,11 +448,12 @@ def make_tools(lib: Library, settings) -> list:
         if p is None or not p.path:
             return f"no page for {slug}"
         p.verdict, p.holds, p.status = verdict.strip(), holds, later(p.status, "verdict")
+        p.verdict_by = model
         tests, runs = runs_of(p)
         page = store.get_page(p.path)
         rewrite(p, tpl.replace_section(page.body, "Tests and Verdict", tpl.tests_section(p, tests, runs)),
                 note=f"Verdict on {p.path}: {holds}")
-        lib.index.event(p.slug, "verdict", holds)
+        lib.index.event(p.slug, "verdict", f"{holds} by {model}")
         write_review(lib, p.area, lib.sync())
         return f"{p.slug}: verdict recorded ({holds})."
 
