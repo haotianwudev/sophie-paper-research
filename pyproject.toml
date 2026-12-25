@@ -1,6 +1,6 @@
 [project]
 name = "sophie-paper-research"
-version = "0.2.2"
+version = "0.3.0"
 description = "Paper research for SOPHIE: find, fetch, read, summarize, score and backtest research papers in an LLM Wiki."
 readme = "README.md"
 license = "MIT"
@@ -28,7 +28,7 @@ papers = "sophie_paper_research.viewer:tab"
 
 [dependency-groups]
 # Develop and test on its own: SOPHIE from GitHub (docs: PDF reading; quant: paper_test's runner).
-dev = ["sophie-code[docs,quant]", "pytest>=8"]
+dev = ["sophie-code[docs,quant]>=0.28.0", "pytest>=8"]
 
 [tool.uv.sources]
 sophie-code = { git = "https://github.com/haotianwudev/sophie-code" }

@@ -34,58 +34,45 @@ def prompt() -> str:
 
 
 def _command(lib: Library):
-    from sophie_code.extensions.plugins import SlashCommand
+    from sophie_code.extensions.plugins import list_command
 
-    def run(app, arg: str):
-        from sophie_code.core.text import numbered
-        from sophie_code.ui.commands import listed_item, show_list
-
-        arg = arg.strip()
-        if arg in ("next", "status"):
-            app.markdown(board(lib))
-            return
-        if arg == "import":
-            app.submit("Import the paper library: run papers_import with dry_run=True, show me the counts, "
-                       "and run it for real if I agree.", shown="/papers import")
-            return
-        slug = listed_item(app, "papers_listing", arg)
-        if slug:
-            p = lib.get(slug)
-            app.markdown(card(p, lib.index.events(p.slug, 8)) if p else f"no paper {slug}")
-            return
+    def rows(arg):
         papers = lib.sync()
         if arg in STAGES:
             papers = [p for p in papers if p.status == arg]
-        elif arg and arg != "all":
+        elif arg:
             papers = [p for p in papers if arg.lower() in f"{p.title} {p.slug} {p.area}".lower()]
         papers.sort(key=lambda p: (p.score is None, -(p.score or 0), p.path is None, p.title))
-        shown = papers if arg else papers[:15]
-        app.papers_listing = [p.slug for p in shown]
-        app.pick_command = "/papers" if shown else None
-        if not shown:
-            app.info("no papers match")
-            return
-        rows = [f"{p.title[:70]} · {p.year or '?'} · {p.status} · {p.score if p.score is not None else '—'}" for p in shown]
-        more = f" · {len(papers) - len(shown)} more: /papers all" if len(papers) > len(shown) else ""
-        show_list(app, numbered(rows, "type a number for a paper's card · /papers next · /papers <stage>" + more))
+        return [(p.slug, f"{p.title[:70]} · {p.year or '?'} · {p.status} · {p.score if p.score is not None else '—'}")
+                for p in papers]
 
-    return SlashCommand("/papers", "[n | next | all | <stage> | <words> | import]",
+    def card_of(slug):
+        p = lib.get(slug)
+        return card(p, lib.index.events(p.slug, 8)) if p else f"no paper {slug}"
+
+    def board_(app):
+        app.markdown(board(lib))
+
+    def import_(app):
+        app.submit("Import the paper library: run papers_import with dry_run=True, show me the counts, "
+                   "and run it for real if I agree.", shown="/papers import")
+
+    return list_command("/papers", "[n | next | all | <stage> | <words> | import]",
                         "the paper library: numbered by score; a paper's card; what to do next",
-                        run, group="Project & knowledge")
+                        rows=rows, card=card_of, hint="type a number for a paper's card · /papers next · /papers <stage>",
+                        empty="no papers match", actions={"next": board_, "status": board_, "import": import_})
 
 
 def load(ctx):
+    from sophie_code.extensions import plugins, wiki
     from sophie_code.extensions.wiki import WikiStore, resolve_wiki_root
 
+    plugins.require_api(1, "sophie-paper-research")
     root = resolve_wiki_root(getattr(ctx.settings, "wiki_dir", None), ctx.cwd)
     if root is None:
         return None
-    from sophie_code.extensions.plugins import Plugin
-
-    from sophie_code.extensions import wiki
-
-    if hasattr(wiki, "OWNED_PAGES"):   # SOPHIE >= 0.27.3: wiki_write_page refuses paper pages, naming paper_save
-        wiki.OWNED_PAGES["paper_"] = "paper_save (and paper_score / paper_verdict for the code-written sections)"
+    # wiki_write_page refuses paper pages and names the tool that owns them
+    wiki.OWNED_PAGES["paper_"] = "paper_save (and paper_score / paper_verdict for the code-written sections)"
     lib = Library(WikiStore(root), ctx.settings.home)
-    return Plugin(name="papers", tools=make_tools(lib, ctx.settings), ask_before=list(ASK_BEFORE),
-                  prompt=prompt(), commands=[_command(lib)])
+    return plugins.Plugin(name="papers", tools=make_tools(lib, ctx.settings), ask_before=list(ASK_BEFORE),
+                          prompt=prompt(), commands=[_command(lib)])

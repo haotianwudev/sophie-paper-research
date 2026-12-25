@@ -36,20 +36,7 @@ def api(route: str, qs: dict, home, store) -> tuple[int, object]:
     return 404, {"error": "unknown papers route"}
 
 
-BODY = r"""<body>
-<header>
-  <div class="brand"><span class="mark">S</span> SOPHIE Viewer</div>
-  <nav class="tabs">
-    <a id="wikiTab" href="/">Wiki</a>
-    <a href="/sqlite">Data</a>
-    <a id="runsTab" href="/runs">Runs</a>
-    <a href="/projects">Projects</a>
-    <a class="active" href="/papers">Papers</a>
-  </nav>
-  <span class="pill">read-only</span>
-  <button class="btn sm theme-btn" id="themeBtn" title="Toggle light/dark theme (t)"><span class="ico">◐</span> <span id="themeLabel">Light</span></button>
-</header>
-<div class="layout">
+BODY = r"""<div class="layout">
   <aside>
     <div class="label">Papers</div>
     <input id="q" class="input" placeholder="search title, author…" style="width:100%;margin-bottom:8px">
@@ -63,33 +50,12 @@ BODY = r"""<body>
   <main id="detail"><div class="card muted">Loading the library…</div></main>
 </div>
 <script>
-if (!__HAS_WIKI__) document.getElementById("wikiTab").style.display = "none";
-if (!__HAS_RUNS__) document.getElementById("runsTab").style.display = "none";
 __COMMON_JS__
 let DATA = null;
 const scoreOf = p => p.score == null ? "—" : p.score;
-function md(text) {  // a page's Markdown: headings, bullets, tables, bold, code, links; escaped first
-  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (m, path, t) => `<a class="link" href="/papers?slug=${encodeURIComponent(path.split("/").pop())}">${t}</a>`)
-    .replace(/\[\[([^\]]+)\]\]/g, (m, path) => `<span class="link">${path}</span>`)
-    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, `<a class="link" href="$2" target="_blank">$1</a>`);
-  const out = []; let table = null;
-  for (const line of text.split("\n")) {
-    if (/^\|/.test(line)) {
-      if (/^\|[\s:|-]+\|$/.test(line)) continue;
-      const cells = line.trim().replace(/^\||\|$/g, "").split("|");
-      if (!table) { table = `<div class="table-wrap"><table><thead><tr>${cells.map(c => `<th>${inline(c.trim())}</th>`).join("")}</tr></thead><tbody>`; continue; }
-      table += `<tr>${cells.map(c => `<td>${inline(c.trim())}</td>`).join("")}</tr>`; continue;
-    }
-    if (table) { out.push(table + "</tbody></table></div>"); table = null; }
-    if (/^### /.test(line)) out.push(`<h4 style="margin:12px 0 4px">${inline(line.slice(4))}</h4>`);
-    else if (/^## /.test(line)) out.push(`<h3 style="margin:16px 0 6px">${inline(line.slice(3))}</h3>`);
-    else if (/^\s*[-*] /.test(line)) out.push(`<div style="padding-left:14px">• ${inline(line.replace(/^\s*[-*] /, ""))}</div>`);
-    else out.push(line.trim() ? `<div>${inline(line)}</div>` : `<div style="height:6px"></div>`);
-  }
-  if (table) out.push(table + "</tbody></table></div>");
-  return out.join("");
-}
+// a page's Markdown: the viewer's shared renderer; [[path|text]] opens that paper here
+const md = text => mdRender(text, {wikilink: (path, t) => t
+  ? `<a class="link" href="/papers?slug=${encodeURIComponent(path.split("/").pop())}">${t}</a>` : `<span class="link">${path}</span>`});
 function filtered() {
   const q = document.getElementById("q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const a = document.getElementById("area").value, s = document.getElementById("stage").value;
@@ -129,7 +95,7 @@ async function show(slug) {
   const el = document.getElementById("detail");
   if (r.error) { el.innerHTML = `<div class="card err">${esc(r.error)}</div>`; return; }
   const p = r.paper;
-  const stages = DATA.stages.map(s => `<span style="padding:2px 7px;border-radius:6px;font-size:11px;${s === p.status ? "background:var(--accent-soft);color:var(--accent);font-weight:700" : "color:var(--muted)"}">${esc(s)}</span>`).join("›");
+  const stages = stageStrip(DATA.stages, p.status);
   const runs = r.tests.length ? r.tests.map(t => `<div><a class="link" href="/runs?id=${esc(t.run_id)}">${esc(t.run_id)}</a> ${esc(t.name)} <span class="muted">${esc(t.claim)}</span></div>`).join("") : `<span class="muted">no runs yet</span>`;
   const hist = r.scores.length > 1 ? `<div class="muted" style="margin-top:6px">score history: ${r.scores.map(s => `${s.total} (${esc(s.ts.slice(0, 10))})`).join(" → ")}</div>` : "";
   el.innerHTML = `<div class="card"><div class="head"><strong style="font-size:16px">${esc(p.title)}</strong>` +
@@ -171,4 +137,5 @@ init();
 def tab():
     from sophie_code.extensions.viewer import ViewerTab
 
-    return ViewerTab(name="Papers", path="/papers", body=lambda: BODY, api_prefix="/api/papers", api=api)
+    return ViewerTab(name="Papers", path="/papers", body=lambda: BODY, api_prefix="/api/papers", api=api,
+                     shared_header=True)

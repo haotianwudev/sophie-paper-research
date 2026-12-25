@@ -77,7 +77,9 @@ replicable 20%, risk 15%, novelty 10%. High ≥ 70, Medium ≥ 45, else Low.
 
 `sophie_code.extensions.wiki` (`WikiStore`, frontmatter kept by `write_page`), `sophie_code.tools.web.download`,
 `sophie_code.tools.documents.read`, `sophie_code.quant` (for `paper_test`), `sophie_code.extensions.plugins`
-and `sophie_code.extensions.viewer` (`ViewerTab`). SOPHIE v0.27.0 or later.
+and `sophie_code.extensions.viewer` (`ViewerTab`). From 0.3.0 it is on SOPHIE's plugin kit (sophie-code 0.28.0,
+`PLUGIN_API` 1): `require_api`, `list_command` for `/papers`, the viewer's shared header (`shared_header=True`),
+`mdRender` and `stageStrip`. On an older SOPHIE it refuses to load and says to update.
 
 ## Checked end to end
 

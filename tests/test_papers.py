@@ -245,9 +245,8 @@ def test_plugin_loads_with_a_wiki_and_the_viewer_tab(wiki):
     assert p.commands[0].name == "/papers" and "relevance" in p.prompt and "30%" in p.prompt
     from sophie_code.extensions import wiki as wiki_mod
 
-    if hasattr(wiki_mod, "OWNED_PAGES"):   # SOPHIE >= 0.27.3: the wiki tool refuses paper pages
-        assert "paper_save" in wiki_mod.OWNED_PAGES["paper_"]
-        wiki_mod.OWNED_PAGES.pop("paper_")
+    assert "paper_save" in wiki_mod.OWNED_PAGES["paper_"]   # the wiki tool refuses paper pages
+    wiki_mod.OWNED_PAGES.pop("paper_")
     assert plugin.load(SimpleNamespace(settings=SimpleNamespace(home=home, wiki_dir=str(root / "nope")), cwd=home)) is None
 
     store = WikiStore(root)
@@ -260,6 +259,11 @@ def test_plugin_loads_with_a_wiki_and_the_viewer_tab(wiki):
     tab = viewer.tab()
     html = nav_with_tabs('<nav class="tabs"><a href="/">Wiki</a></nav>', [tab])
     assert '<a href="/papers">Papers</a></nav>' in html and nav_with_tabs(html, [tab]) == html
+    from sophie_code.extensions.viewer import tab_html   # SOPHIE's kit draws the header and renders pages
+
+    page = tab_html(tab.name, tab.body(), active=tab.path)
+    assert tab.shared_header and "<header>" not in viewer.BODY and page.count("<header>") == 1
+    assert "function md(" not in viewer.BODY and "mdRender(" in viewer.BODY and "stageStrip(" in viewer.BODY
 
 
 def test_papers_command_numbered(wiki):
@@ -276,6 +280,8 @@ def test_papers_command_numbered(wiki):
     assert "stage" in out[-1]
     cmd.run(app, "next")
     assert out[-1].startswith("**Papers: 2**")
+    cmd.run(app, "no-such-words")
+    assert out[-1] == "no papers match" and app.pick_command is None
     json.dumps(app.papers_listing)
 
 
