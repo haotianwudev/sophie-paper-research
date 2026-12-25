@@ -320,6 +320,9 @@ def test_facts_one_time_use(wiki, monkeypatch):
     monkeypatch.setattr(nlm, "ask", lambda q, nb, sources=(), new=False: (calls.append(("ask", nb, list(sources))), answer[0])[1],
                         raising=False)
     monkeypatch.setattr(nlm, "delete_notebook", lambda nb: (calls.append(("delete", nb)), (True, ""))[1], raising=False)
+    from sophie_paper_research import pdfcheck
+
+    monkeypatch.setattr(pdfcheck, "first_pages", lambda path, pages=2: "The Market for Crash Risk. Bates. " + "crash " * 80)
     t = tools_for(lib, home)
     slug = "bates-2008-market-for-crash-risk"
     out = t["paper_facts"].invoke({"slug": slug})
@@ -335,3 +338,56 @@ def test_facts_one_time_use(wiki, monkeypatch):
     assert "no PDF" in t["paper_facts"].invoke({"slug": "nope"})
     assert t["paper_score"].invoke({"slug": slug, "relevance": 5, "evidence": 3, "replicable": 3, "risk": 3, "novelty": 4,
                                     "why": {}, "for_research": " "}).startswith("Error")
+
+
+def test_pdf_check_fetch_replace_and_facts_refusal(wiki, monkeypatch):
+    """A PDF is checked before it goes into raw/ and before NotebookLM: glyph codes or the wrong paper are refused;
+    replace=True moves the old file to raw/papers/_replaced/ (kept, logged, not listed as a paper)."""
+    from sophie_code.extensions import notebooklm as nlm
+
+    from sophie_paper_research import pdfcheck
+
+    root, home = wiki
+    lib = Library(WikiStore(root), home)
+    slug = "bates-2008-market-for-crash-risk"
+    good = "The Market for Crash Risk. David S. Bates. Abstract: crash-averse investors " + "options " * 60
+    texts = {"now": "/G31/G25/G28 " * 40}
+    monkeypatch.setattr(pdfcheck, "first_pages", lambda path, pages=2: texts["now"])
+    assert "unreadable" in pdfcheck.check(Path("x.pdf"), "The Market for Crash Risk", "David S. Bates").problem
+    texts["now"] = "School Choice in Chicago Public Schools. Cullen, Jacob, Levitt. " + "students " * 80
+    assert "different paper" in pdfcheck.check(Path("x.pdf"), "The Market for Crash Risk", "David S. Bates").problem
+    texts["now"] = good
+    assert pdfcheck.check(Path("x.pdf"), "The Market for Crash Risk", "David S. Bates").ok
+    texts["now"] = "Bates"
+    c = pdfcheck.check(Path("x.pdf"), "The Market for Crash Risk", "David S. Bates")
+    assert c.ok and "scanned" in c.note
+
+    # paper_facts refuses a bad PDF before any NotebookLM call
+    calls = []
+    monkeypatch.setattr(nlm, "ready", lambda: (True, ""), raising=False)
+    monkeypatch.setattr(nlm, "create", lambda title: (calls.append(title), (True, "nb"))[1], raising=False)
+    t = tools_for(lib, home)
+    texts["now"] = "/G31/G25 " * 40
+    out = t["paper_facts"].invoke({"slug": slug})
+    assert out.startswith("Not sent to NotebookLM") and "replace=True" in out and not calls
+
+    # paper_fetch: refuses to overwrite, replace=True keeps the old file in _replaced/, a bad download is not kept
+    from sophie_code.tools import web
+
+    def fake_download(url, dest, **kw):
+        Path(dest).parent.mkdir(parents=True, exist_ok=True)
+        Path(dest).write_bytes(b"%PDF-1.4 new")
+        return {"path": str(dest), "bytes": 12, "url": url}
+
+    monkeypatch.setattr(web, "download", fake_download)
+    assert "already exists" in t["paper_fetch"].invoke({"url": "https://x/p.pdf", "slug": slug, "area": "options-vol"})
+    texts["now"] = "School Choice in Chicago. Cullen, Levitt. " + "students " * 80
+    out = t["paper_fetch"].invoke({"url": "https://x/p.pdf", "slug": slug, "area": "options-vol", "replace": True})
+    assert out.startswith("Error: not saved") and not (home / "papers" / "incoming" / f"{slug}.pdf").exists()
+    texts["now"] = good
+    out = t["paper_fetch"].invoke({"url": "https://x/p.pdf", "slug": slug, "area": "options-vol", "replace": True})
+    assert "_replaced/" in out
+    pdf = root / "raw" / "papers" / "option-writing" / f"{slug}.pdf"
+    assert pdf.read_bytes() == b"%PDF-1.4 new" and len(list((root / "raw" / "papers" / "_replaced").glob("*.pdf"))) == 1
+    assert "replaced" in [e["kind"] for e in lib.index.events(slug)]
+    assert not [p for p in lib.papers() if "_replaced" in (p.pdf or "")]    # the old file is not listed as a paper

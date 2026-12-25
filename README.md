@@ -79,6 +79,15 @@ account: when it reaches its cap, SOPHIE's oldest notebooks are deleted first (t
 (`sophie_code.extensions.notebooklm`) and needs the `notebooklm` CLI, signed in; otherwise read the PDF with
 `paper_read`.
 
+## PDF checks
+
+Before a PDF goes into `raw/` (`paper_fetch`) and before NotebookLM is asked about it (`paper_facts`), its first
+pages are checked locally (`pdfcheck.py`): text and not font glyph codes (`/G31/G25...`), and the paper's title
+words or an author's surname on them. A failing download is not kept; `paper_facts` refuses and says how to fix it.
+A scanned PDF (little text) passes with a note. `raw/` stays append-only: a PDF found wrong or unreadable is swapped
+with `paper_fetch(..., replace=True)`, which moves the old file to `raw/papers/_replaced/` (kept, logged, not listed).
+The check came from SOPHIE's proposal: the file filed as Coval & Shumway 2001 had been another paper since August.
+
 ## How it can help our research
 
 Every `paper_score` takes `for_research`: how the paper can help our research (which study or rule it informs,

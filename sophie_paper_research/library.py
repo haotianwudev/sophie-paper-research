@@ -270,6 +270,8 @@ class Library:
         have = {p.pdf for p in found if p.pdf} | {p.slug for p in found}
         raw = self.root / "raw" / "papers"
         for pdf in sorted(raw.rglob("*.pdf")) if raw.is_dir() else []:
+            if "_replaced" in pdf.relative_to(raw).parts:   # PDFs swapped out by paper_fetch(replace=True)
+                continue
             rel = pdf.relative_to(self.root).as_posix()
             if rel in have or slugify(pdf.stem) in have:
                 continue

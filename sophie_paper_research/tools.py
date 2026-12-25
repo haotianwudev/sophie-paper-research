@@ -174,27 +174,54 @@ def make_tools(lib: Library, settings) -> list:
         return "\n".join(out)
 
     @tool
-    def paper_fetch(url: str, slug: str, area: str) -> str:
-        """Download a paper's PDF into the wiki's raw/papers/<folder>/<slug>.pdf (raw/ is append-only: an
-        existing file is never replaced). slug = <first-author>[-<co-author>]-<year>-<short-title>, lowercase
-        kebab-case; area = the wiki field the paper belongs to (options-vol, factor-investing, ...). The link
-        must be the PDF itself, not a landing page."""
+    def paper_fetch(url: str, slug: str, area: str, replace: bool = False) -> str:
+        """Download a paper's PDF into the wiki's raw/papers/<folder>/<slug>.pdf. slug =
+        <first-author>[-<co-author>]-<year>-<short-title>, lowercase kebab-case; area = the wiki field the paper
+        belongs to (options-vol, factor-investing, ...). The link must be the PDF itself, not a landing page. The
+        file is checked before it goes into raw/: readable text, and the paper's title or an author on its first
+        pages; a failing download is not kept. raw/ is append-only: an existing file is kept unless replace=True,
+        for a PDF found to be wrong or unreadable: the old file moves to raw/papers/_replaced/ (never deleted)
+        and the swap is logged."""
+        import shutil
+        from datetime import datetime
+
         from sophie_code.tools.web import DownloadError, download
+
+        from sophie_paper_research import pdfcheck
 
         slug = slugify(slug)
         dest = lib.pdf_target(area.strip(), slug)
+        if dest.exists() and not replace:
+            return (f"Error: {dest.name} already exists in raw/ (append-only). If that file is the wrong paper or "
+                    "unreadable, call again with replace=True: it is moved to raw/papers/_replaced/, not deleted.")
+        incoming = lib.home / "papers" / "incoming" / f"{slug}.pdf"
+        incoming.unlink(missing_ok=True)
         try:
-            got = download(url, dest)
+            got = download(url, incoming)
         except DownloadError as exc:
             return f"Error: {exc}"
-        rel = Path(got["path"]).relative_to(lib.root).as_posix()
-        lib.index.event(slug, "fetched", rel)
         p = get(slug)
+        c = pdfcheck.check(incoming, p.title if p and p.path else "", p.authors if p else "")
+        if not c.ok:
+            incoming.unlink(missing_ok=True)
+            return f"Error: not saved: {c.problem}. Look for another copy of the paper."
+        moved = ""
+        if dest.exists():
+            old = lib.root / "raw" / "papers" / "_replaced" / f"{slug}-{datetime.now():%Y%m%d-%H%M%S}.pdf"
+            old.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(dest), str(old))
+            moved = old.relative_to(lib.root).as_posix()
+            lib.index.event(slug, "replaced", f"old PDF moved to {moved}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(incoming), str(dest))
+        rel = dest.relative_to(lib.root).as_posix()
+        lib.index.event(slug, "fetched", rel)
         if p and p.path:
             p.pdf, p.status = rel, later(p.status, "fetched")
-            rewrite(p, note=f"PDF for {p.path} fetched")
+            rewrite(p, note=f"PDF for {p.path} {'replaced' if moved else 'fetched'}")
         lib.sync()
-        return f"saved {rel} ({got['bytes']:,} bytes). Next: paper_read('{slug}') and then paper_save."
+        return (f"saved {rel} ({got['bytes']:,} bytes)" + (f"; the old file is in {moved}" if moved else "")
+                + (f". Note: {c.note}" if c.note else "") + f". Next: paper_facts('{slug}').")
 
     @tool
     def paper_read(slug: str, pages: str = "", max_chars: int = 30000) -> str:
@@ -299,6 +326,12 @@ def make_tools(lib: Library, settings) -> list:
         ok, why = ready() if ready else (nlm.available(), "NotebookLM is not installed (the notebooklm CLI).")
         if not ok:
             return f"NotebookLM can't be used right now: {why}\nFor this paper, read the PDF with paper_read instead."
+        from sophie_paper_research import pdfcheck
+
+        c = pdfcheck.check(lib.root / p.pdf, p.title if p.path else "", p.authors)
+        if not c.ok:
+            return (f"Not sent to NotebookLM: {p.pdf}: {c.problem}. Find the right PDF (paper_find, web_search) and "
+                    f"replace it: paper_fetch(url, '{p.slug}', '{p.area}', replace=True).")
         ok, nb = nlm.create(TEMP_TITLE.format(slug=p.slug))
         if not ok:
             return f"Error creating a temporary NotebookLM notebook: {nb}\nRead the PDF with paper_read instead."
@@ -309,7 +342,7 @@ def make_tools(lib: Library, settings) -> list:
         if not ok:
             return f"Error asking NotebookLM: {answer}\nRead the PDF with paper_read instead."
         lib.index.event(p.slug, "facts", "NotebookLM, temporary notebook")
-        return clean(answer) + after_facts()
+        return clean(answer) + (f"\n(PDF check: {c.note})" if c.note else "") + after_facts()
 
     @tool
     def paper_score(slug: str, relevance: int, evidence: int, replicable: int, risk: int, novelty: int,
