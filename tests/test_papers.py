@@ -310,6 +310,7 @@ def test_facts_from_notebooklm(wiki, monkeypatch):
     lib = Library(WikiStore(root), home)
     calls = []
     monkeypatch.setattr(nlm, "available", lambda: True, raising=False)
+    monkeypatch.setattr(nlm, "ready", lambda: (True, ""), raising=False)
     monkeypatch.setattr(nlm, "create", lambda title: (calls.append(("create", title)), (True, "nb-1"))[1], raising=False)
     monkeypatch.setattr(nlm, "add_file", lambda nb, path, title="", wait=600: (calls.append(("add", nb, Path(path).name)),
                                                                                 (True, "src-1"))[1], raising=False)
@@ -338,3 +339,32 @@ def test_facts_from_notebooklm(wiki, monkeypatch):
                                    "why": {}})
     assert "without paper_facts" not in out
     assert "no PDF" in t["paper_facts"].invoke({"slug": "nope"})
+
+
+def test_facts_need_a_working_notebooklm_and_a_real_field(wiki, monkeypatch):
+    """paper_facts says NotebookLM is unusable before anything else, and an unsorted PDF needs area=: it never
+    gets a 'Paper library: unsorted' notebook."""
+    from sophie_code.extensions import notebooklm as nlm
+
+    root, home = wiki
+    (root / "raw" / "papers").mkdir(parents=True, exist_ok=True)
+    (root / "raw" / "papers" / "Deep Learning for Options - Tan (2024).pdf").write_bytes(b"%PDF-1.4")
+    lib = Library(WikiStore(root), home)
+    asked = []
+    monkeypatch.setattr(nlm, "available", lambda: True, raising=False)
+    monkeypatch.setattr(nlm, "create", lambda title: (asked.append(title), (True, "nb-x"))[1], raising=False)
+    monkeypatch.setattr(nlm, "add_file", lambda *a, **k: (True, "src-x"), raising=False)
+    monkeypatch.setattr(nlm, "ask", lambda *a, **k: (True, "### 1. Claim\nIt works [1]."), raising=False)
+    t = tools_for(lib, home)
+    slug = next(p.slug for p in lib.sync() if p.area == "unsorted")
+
+    monkeypatch.setattr(nlm, "ready", lambda: (False, "notebooklm could not start (Windows 0xC0000142)"), raising=False)
+    out = t["paper_facts"].invoke({"slug": slug})
+    assert "can't be used right now" in out and "0xC0000142" in out and "paper_read" in out and not asked
+
+    monkeypatch.setattr(nlm, "ready", lambda: (True, ""), raising=False)
+    out = t["paper_facts"].invoke({"slug": slug, "notebook": "new"})
+    assert "staging bucket" in out and "area='<field>'" in out and "options-vol" in out and not asked
+    assert "no wiki field" in t["paper_facts"].invoke({"slug": slug, "area": "astrology"})
+    out = t["paper_facts"].invoke({"slug": slug, "area": "options-vol", "notebook": "new"})
+    assert asked == ["Paper library: options-vol"] and "It works [1]." in out

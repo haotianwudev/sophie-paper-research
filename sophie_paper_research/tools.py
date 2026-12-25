@@ -281,13 +281,15 @@ def make_tools(lib: Library, settings) -> list:
                 f"{datasets_text(settings, detail=True)}")
 
     @tool
-    def paper_facts(slug: str, notebook: str = "", refresh: bool = False) -> str:
+    def paper_facts(slug: str, notebook: str = "", refresh: bool = False, area: str = "") -> str:
         """The paper's facts, each cited, read from its PDF by Google NotebookLM: the claim and its numbers,
         data and sample, method, out-of-sample, costs, risk, robustness, what replication needs, admitted
         limits. Call it before paper_score (score from these facts, not from the page alone) and before
         writing a page. The first call uploads the PDF to its field's notebook and saves the answer; later
         calls return the saved facts (refresh=True asks again). notebook: only when the tool says the field
-        has none yet: ask the user, then pass the full id of an existing notebook (nlm_list) or "new"."""
+        has none yet: ask the user, then pass the full id of an existing notebook (nlm_list) or "new".
+        area: the paper's wiki field (options-vol, factor-investing, …) when its PDF is still unsorted, so it
+        goes to that field's notebook ("unsorted" is a staging bucket and never gets a notebook)."""
         try:
             from sophie_code.extensions import notebooklm as nlm
 
@@ -300,9 +302,19 @@ def make_tools(lib: Library, settings) -> list:
         have = facts.saved(p.pdf)
         if have and not refresh:
             return have + after_facts()
-        if not nlm.available():
-            return "NotebookLM is not installed (the notebooklm CLI): read the PDF with paper_read instead."
-        area = p.area or "unsorted"
+        # NotebookLM usable at all (installed, starts, signed in)? Before asking the user to pick a notebook.
+        ready = getattr(nlm, "ready", None)
+        ok, why = ready() if ready else (nlm.available(), "NotebookLM is not installed (the notebooklm CLI).")
+        if not ok:
+            return (f"NotebookLM can't be used right now: {why}\nFor this paper, read the PDF with paper_read instead "
+                    "(paper_score then notes it was scored without paper_facts).")
+        area = (area.strip().lower() or p.area or "").strip()
+        fields = sorted(k for k in lib.store.categories() if k != "synthesis")
+        if area in ("", "unsorted"):
+            return (f"{p.slug} has no field yet: its PDF is unsorted, a staging bucket that never gets a notebook. "
+                    f"Pass the paper's wiki field: paper_facts('{p.slug}', area='<field>'), one of {', '.join(fields)}.")
+        if fields and area not in fields:
+            return f"no wiki field {area!r}: use one of {', '.join(fields)}"
         nb = facts.notebook(area)
         choice = notebook.strip()
         if choice == "new":

@@ -79,7 +79,10 @@ from its facts, 70. Each field has one notebook ("Paper library: <field>"); the 
 user says so (`notebook="new"`, or the full id of an existing one). A PDF is uploaded once and its facts are
 saved, so asking again costs nothing (`refresh=True` asks NotebookLM again). It uses SOPHIE's NotebookLM kit
 (`sophie_code.extensions.notebooklm`: `create`, `add_file`, `ask`; sophie-code >= 0.28.12) and needs the
-`notebooklm` CLI, signed in.
+`notebooklm` CLI, signed in. It checks that first (`ready()`, sophie-code >= 0.28.19): when NotebookLM can't be used
+(not signed in, or the CLI fails to start, e.g. Windows 0xC0000142) it says why and to use `paper_read`, instead of
+asking for a notebook. A PDF still unsorted (at the root of `raw/papers/`) needs `area=` (its wiki field):
+`unsorted` is a staging bucket and never gets a notebook.
 
 ## Score
 
