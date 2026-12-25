@@ -53,6 +53,10 @@ and scoring papers is done by SOPHIE with the tools.
 | a field's ranking | `synthesis/<field>-paper-review` (options-vol: `synthesis/option-writing-paper-review`) | code, from the index |
 | page backups | `SOPHIE_HOME/papers/history/` (before every rewrite; a tarball before an import) | the tools |
 
+Paper pages belong to the plugin: it claims the `paper_` prefix in SOPHIE's `wiki.OWNED_PAGES`, so the
+generic `wiki_write_page` refuses them and names `paper_save` (SOPHIE ≥ 0.27.3). `paper_save(pdf=...)`
+attaches a PDF already in `raw/` under another name; raw files are never renamed.
+
 The page is the truth for a paper's current state; the database keeps what pages cannot: history,
 tests and the backlog. `sync()` rebuilds the index from the pages at any time.
 
@@ -74,6 +78,13 @@ replicable 20%, risk 15%, novelty 10%. High ≥ 70, Medium ≥ 45, else Low.
 `sophie_code.extensions.wiki` (`WikiStore`, frontmatter kept by `write_page`), `sophie_code.tools.web.download`,
 `sophie_code.tools.documents.read`, `sophie_code.quant` (for `paper_test`), `sophie_code.extensions.plugins`
 and `sophie_code.extensions.viewer` (`ViewerTab`). SOPHIE v0.27.0 or later.
+
+## Checked end to end
+
+With SOPHIE on a local model (Qwen), headless, on the real library: regenerate + score an old page from
+its PDF; find an open PDF online (Semantic Scholar rate-limited → web search), fetch, read, regenerate and
+score; a new page for a PDF that had none (`pdf=`); `paper_ideas` → a short-SPX-put backtest with
+`paper_test` (the run linked to the paper) → `paper_verdict` (partly); `/papers` run by SOPHIE herself.
 
 ## Release
 
