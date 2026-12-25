@@ -74,8 +74,8 @@ Stages: candidate → fetched → read → summarized → scored → tested → 
 numbers, data, method, out of sample, costs, risk, robustness, replication, limits) from that paper only, each
 fact cited. The model scores and writes pages from those facts: scored from its page alone, Bondarenko 2014 got 94;
 from its facts, 70. **NotebookLM is used once and nothing of it is kept:** a temporary notebook ("SOPHIE temp:
-<slug>") gets the PDF, answers, and is deleted at once (also when something fails); no notebook or source ids,
-no saved facts. What matters ends up on the paper's page. It uses SOPHIE's NotebookLM kit
+<slug>") gets the PDF and answers; no notebook or source ids, no saved facts. The notebook is left in the
+account: when it reaches its cap, SOPHIE's oldest notebooks are deleted first (the core's `create()`). What matters ends up on the paper's page. It uses SOPHIE's NotebookLM kit
 (`sophie_code.extensions.notebooklm`) and needs the `notebooklm` CLI, signed in; otherwise read the PDF with
 `paper_read`.
 

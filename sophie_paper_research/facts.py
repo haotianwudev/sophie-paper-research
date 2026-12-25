@@ -1,7 +1,8 @@
 """A paper's facts, cited, from its PDF through Google NotebookLM: what scoring and page writing stand on.
 
 NotebookLM is used once and nothing of it is kept (the user's call, 2026-12-25): a temporary notebook gets the
-PDF, answers the fixed question from that source, and is deleted at once. No notebook or source ids, no saved
+PDF and answers the fixed question from that source; it is left in the account, and SOPHIE's oldest
+notebooks are cleared when the account reaches its cap (the core's create()). No notebook or source ids, no saved
 facts: the answer is used in the same turn (paper_score, paper_save) and what matters ends up on the page.
 
 Scoring from a page alone proved too kind (Bondarenko 2014: 94 from its page, 70 from the paper's own facts),
@@ -9,7 +10,7 @@ so the model scores from these. NotebookLM reads the whole PDF for free and answ
 citation per fact; SOPHIE's model then spends its tokens on judging, not reading.
 
 
-It uses SOPHIE's NotebookLM kit (`sophie_code.extensions.notebooklm`: create, add_file, ask, delete_notebook), so the CLI, its sign-in and its errors are handled in one place.
+It uses SOPHIE's NotebookLM kit (`sophie_code.extensions.notebooklm`: create, add_file, ask), so the CLI, its sign-in and its errors are handled in one place.
 """
 
 from __future__ import annotations

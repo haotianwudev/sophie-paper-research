@@ -284,12 +284,12 @@ def make_tools(lib: Library, settings) -> list:
         """The paper's facts, each cited, read from its PDF by Google NotebookLM: the claim and its numbers,
         data and sample, method, out-of-sample, costs, risk, robustness, what replication needs, admitted
         limits. Call it before paper_score (score from these facts, not from the page alone) and before writing
-        a page. NotebookLM is used once: a temporary notebook gets the PDF, answers, and is deleted; nothing is
-        saved, so use the facts in this turn."""
+        a page. NotebookLM is used once: a temporary notebook gets the PDF and answers; nothing is saved (the
+        notebook is left to be cleared at the account's cap), so use the facts in this turn."""
         try:
             from sophie_code.extensions import notebooklm as nlm
 
-            nlm.delete_notebook  # noqa: B018 - SOPHIE's NotebookLM kit
+            nlm.ask  # noqa: B018 - SOPHIE's NotebookLM kit
         except (ImportError, AttributeError):
             return "paper_facts needs SOPHIE's NotebookLM kit (sophie-code 0.28.12 or later): update SOPHIE."
         p = get(slug)
@@ -302,16 +302,13 @@ def make_tools(lib: Library, settings) -> list:
         ok, nb = nlm.create(TEMP_TITLE.format(slug=p.slug))
         if not ok:
             return f"Error creating a temporary NotebookLM notebook: {nb}\nRead the PDF with paper_read instead."
-        try:
-            ok, sid = nlm.add_file(nb, lib.root / p.pdf, title=p.slug)
-            if not ok:
-                return f"Error uploading {p.pdf} to NotebookLM: {sid}\nRead the PDF with paper_read instead."
-            ok, answer = nlm.ask(FACTS_PROMPT, nb, sources=[sid])
-            if not ok:
-                return f"Error asking NotebookLM: {answer}\nRead the PDF with paper_read instead."
-        finally:
-            nlm.delete_notebook(nb)   # one-time use: nothing of NotebookLM is kept
-        lib.index.event(p.slug, "facts", "NotebookLM, temporary notebook (deleted)")
+        ok, sid = nlm.add_file(nb, lib.root / p.pdf, title=p.slug)
+        if not ok:
+            return f"Error uploading {p.pdf} to NotebookLM: {sid}\nRead the PDF with paper_read instead."
+        ok, answer = nlm.ask(FACTS_PROMPT, nb, sources=[sid])
+        if not ok:
+            return f"Error asking NotebookLM: {answer}\nRead the PDF with paper_read instead."
+        lib.index.event(p.slug, "facts", "NotebookLM, temporary notebook")
         return clean(answer) + after_facts()
 
     @tool

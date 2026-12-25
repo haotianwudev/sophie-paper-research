@@ -305,8 +305,8 @@ def test_cli_status_list_and_dry_run_import(wiki, capsys):
 
 
 def test_facts_one_time_use(wiki, monkeypatch):
-    """paper_facts: a temporary notebook per call, asked from that source, deleted at once (also when the ask
-    fails); nothing of NotebookLM is saved; paper_score writes how the paper can help our research."""
+    """paper_facts: a temporary notebook per call, asked from that source and left for the cap to clear;
+    nothing of NotebookLM is saved; paper_score writes how the paper can help our research."""
     from sophie_code.extensions import notebooklm as nlm
 
     root, home = wiki
@@ -323,14 +323,13 @@ def test_facts_one_time_use(wiki, monkeypatch):
     t = tools_for(lib, home)
     slug = "bates-2008-market-for-crash-risk"
     out = t["paper_facts"].invoke({"slug": slug})
-    assert calls == [("create", f"SOPHIE temp: {slug}"), ("add", "nb-1", f"{slug}.pdf"), ("ask", "nb-1", ["src-1"]),
-                     ("delete", "nb-1")]
+    assert calls == [("create", f"SOPHIE temp: {slug}"), ("add", "nb-1", f"{slug}.pdf"), ("ask", "nb-1", ["src-1"])]
     assert "Puts are overpriced [1]." in out and "Would you like" not in out and "not saved anywhere" in out
     assert "SOPHIE's datasets" in out and "for_research" in out
     assert not (home / "papers" / "facts").exists() and not (home / "papers" / "notebooklm.json").exists()
     answer[0] = (False, "boom")
     calls.clear()
-    assert "Error asking NotebookLM" in t["paper_facts"].invoke({"slug": slug}) and calls[-1] == ("delete", "nb-1")
+    assert "Error asking NotebookLM" in t["paper_facts"].invoke({"slug": slug}) and ("delete", "nb-1") not in calls
     monkeypatch.setattr(nlm, "ready", lambda: (False, "not signed in"), raising=False)
     assert "paper_read" in t["paper_facts"].invoke({"slug": slug})
     assert "no PDF" in t["paper_facts"].invoke({"slug": "nope"})
