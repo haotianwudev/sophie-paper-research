@@ -55,6 +55,8 @@ LABELS = {
 
 PROMPT = """Answer only from this book, with a citation for every fact. If the book does not say, write "not stated". Use these headings:
 
+Give the chapter (number and title) with every fact, not only the citation number.
+
 0. Coverage: how much of the book is about selling or writing options (short puts, covered calls, short strangles or straddles, credit spreads, iron condors, index options)? none / a little / a lot; name the chapters.
 1. Thesis: the book's main argument about selling options or volatility, with any numbers it gives.
 2. Strikes: how it picks the strike (delta, distance, % OTM, premium) for short options.
@@ -69,7 +71,8 @@ PROMPT = """Answer only from this book, with a citation for every fact. If the b
 11. References: papers, books and studies it cites on option selling, the volatility risk premium or volatility (author, year, title).
 12. Research angles: questions or ideas the book suggests testing, and the conditions (market regime, IV or VIX level, events, time of year) where each one is meant to apply."""
 
-NEXT = ("These facts are not saved anywhere: use them now. Next: book_save (sections from these facts, the research "
+NEXT = ("These facts are not saved anywhere: use them now. Check every number and chapter you will put on the page "
+        "with book_find (NotebookLM's [n] marks are not chapters, and its chapters can be wrong). Next: book_save (sections from these facts, the research "
         "labels that fit, its references; extract what helps the research, do not summarize the book), then book_score from the facts (replicable = can its rules be tested with "
         "SOPHIE's data), with for_research: which study or rule it informs and what to test.")
 
@@ -236,6 +239,58 @@ def readable(path: Path, tmp_dir: Path) -> tuple[Path | None, str]:
         return out, ""
     return None, (f"{path.name}: NotebookLM does not read {suffix} files. Use an epub or PDF copy of the book if "
                   "raw/books/ has one, or a text export (e.g. calibre's ebook-convert) saved as .txt.")
+
+
+# ---- checking a fact in the book itself
+
+CHAPTER = re.compile(r"^\s*(chapter\s+\w+[^\n]{0,60}|part\s+[ivx\d]+[^\n]{0,50}|appendix[^\n]{0,50})", re.I)
+
+
+def sections(path: Path) -> list[tuple[str, str]]:
+    """The book as (where, text) pieces: PDF pages ("p. 14 · Chapter 2"), epub documents in reading order. The
+    chapter is the last chapter heading that opened a page (a table of contents does not count: its page lists
+    several)."""
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        from pypdf import PdfReader
+
+        out, chapter = [], ""
+        for i, page in enumerate(PdfReader(str(path)).pages, 1):
+            text = page.extract_text() or ""
+            m = CHAPTER.search(text[:300])
+            if m and len(re.findall(r"chapter\s+\d+", text, re.I)) <= 2:
+                chapter = re.sub(r"\s+", " ", m.group(1)).strip()
+            out.append((f"p. {i}" + (f" · {chapter}" if chapter else ""), text))
+        return out
+    if suffix == ".epub":
+        text = epub_text(path)
+        parts = re.split(r"(?im)^(?=\s*chapter\s+\w+)", text)
+        return [(f"section {i}: {clip_line(t)}", t) for i, t in enumerate(parts, 1) if t.strip()]
+    text = path.read_text(encoding="utf-8", errors="replace")
+    parts = re.split(r"(?im)^(?=\s*chapter\s+\w+)", text)
+    return [(f"section {i}: {clip_line(t)}", t) for i, t in enumerate(parts, 1) if t.strip()]
+
+
+def clip_line(text: str, n: int = 60) -> str:
+    line = next((x.strip() for x in text.splitlines() if x.strip()), "")
+    return line[:n]
+
+
+def find(path: Path, words: str, limit: int = 8, around: int = 160) -> list[dict]:
+    """Where the book says something: every piece holding all the words (case ignored; a phrase in quotes must
+    appear as written), with its page and chapter and a passage around the first word."""
+    phrases = re.findall(r'"([^"]+)"', words)
+    terms = [t.lower() for t in phrases + re.sub(r'"[^"]+"', " ", words).split()]
+    hits = []
+    for where, text in sections(path):
+        flat = re.sub(r"\s+", " ", text)
+        low = flat.lower()
+        if terms and all(t in low for t in terms):
+            k = low.find(terms[0])
+            hits.append({"where": where, "passage": flat[max(0, k - around):k + len(terms[0]) + around].strip()})
+            if len(hits) >= limit:
+                break
+    return hits
 
 
 # ---- the page

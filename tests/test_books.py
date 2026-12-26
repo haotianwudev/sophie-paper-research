@@ -180,3 +180,16 @@ def test_cli_book_commands(books, tmp_path, capsys):
     assert page.raw_frontmatter["book_written_by"] == "anthropic/claude-opus-5-5"
     args.write_text(json.dumps(SAVE | {"labels": ["bogus"]}), encoding="utf-8")
     assert main(base + ["book-save", str(args)]) == 1
+
+
+def test_find_checks_a_fact_with_its_chapter(books):
+    root, home, lib, t = books
+    txt = root / "raw" / "books" / "options-trading" / "Notes.txt"
+    txt.write_text("Contents\nChapter 1 Intro\nSell puts.\n\nChapter 2 Exits\nBuy back at $0.05 with one week left.\n",
+                   encoding="utf-8")
+    out = t["book_find"].invoke({"file": "raw/books/options-trading/Notes.txt", "words": '"one week" 0.05'})
+    assert "Chapter 2 Exits" in out and "Buy back at $0.05" in out and "Chapter 1" not in out
+    assert "not found" in t["book_find"].invoke({"file": "raw/books/options-trading/Notes.txt", "words": "gamma"})
+    assert "section" in t["book_find"].invoke({"file": "raw/books/options-trading/Covered Calls - Place.epub", "words": "first"})
+    assert "not .mobi" in t["book_find"].invoke({"file": "raw/books/options-trading/Iron Condors - Wolfinger.mobi", "words": "x"})
+    assert "chapter" in bk.PROMPT.lower() and "book_find" in bk.NEXT

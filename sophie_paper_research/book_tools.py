@@ -93,6 +93,20 @@ def make_book_tools(lib: Library, settings, model: str) -> list:
             "; ".join(f"{k} ({v})" for k, v in bk.LABELS.items())
 
     @tool
+    def book_find(file: str, words: str, limit: int = 8) -> str:
+        """Check a fact in the book itself: the pages (PDF) or sections (epub, text) that hold all the words, with
+        the chapter and the passage. Use it on every number and chapter before book_save: NotebookLM's citation
+        marks are not chapters. A phrase in double quotes must appear as written, e.g. '"one week" 0.10'."""
+        rel = file.strip().replace("\\", "/").lstrip("/")
+        path = lib.root / rel
+        if not (rel.startswith("raw/books/") and path.is_file()):
+            return f"Error: no file {rel} under raw/books/"
+        if path.suffix.lower() not in (".pdf", ".epub", ".txt", ".md"):
+            return f"Error: book_find reads PDF, epub and text files, not {path.suffix}"
+        hits = bk.find(path, words, limit=limit)
+        return "\n".join(f"- {h['where']}: …{h['passage']}…" for h in hits) or f"not found: {words}"
+
+    @tool
     def book_save(slug: str, area: str, title: str, file: str, summary: str, labels: list[str], coverage: str,
                   angles: str, parameters: str, evidence: str, authors: str = "", year: str = "",
                   references: list[dict] | None = None, related: list[str] | None = None) -> str:
@@ -181,4 +195,4 @@ def make_book_tools(lib: Library, settings, model: str) -> list:
         write_review(books, b.area)
         return f"{b.slug}: {b.score}/100 ({b.relevance}); '{bk.RESEARCH_SECTION}' written; book review re-ranked."
 
-    return [book_list, book_facts, book_save, book_score]
+    return [book_list, book_facts, book_find, book_save, book_score]

@@ -8,6 +8,7 @@
     sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
     sophie-papers book-list [words] [--label L] [--unread]
     sophie-papers book-facts <raw/books/...>          NotebookLM reads the book once, prints its facts
+    sophie-papers book-find <raw/books/...> "<words>"  check a fact: page, chapter and passage
     sophie-papers book-save <args.json> [--by M]      write a book page (the book_save arguments as JSON)
     sophie-papers book-score <args.json> [--by M]     score it (the book_score arguments as JSON)
 
@@ -67,6 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     bl.add_argument("--unread", action="store_true", help="files in raw/books/ with no page yet")
     bf = sub.add_parser("book-facts")
     bf.add_argument("file")
+    bn = sub.add_parser("book-find")
+    bn.add_argument("file")
+    bn.add_argument("words")
+    bn.add_argument("--limit", type=int, default=8)
     for name in ("book-save", "book-score"):
         b = sub.add_parser(name)
         b.add_argument("args", help="a JSON file with the tool's arguments")
@@ -86,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
         books = {t.name: t for t in make_book_tools(lib, settings, getattr(a, "by", "") or model_name(settings))}
         if a.cmd == "book-list":
             out = books["book_list"].invoke({"query": " ".join(a.words), "label": a.label, "unread": a.unread})
+        elif a.cmd == "book-find":
+            out = books["book_find"].invoke({"file": a.file, "words": a.words, "limit": a.limit})
         elif a.cmd == "book-facts":
             out = books["book_facts"].invoke({"file": a.file})
         else:

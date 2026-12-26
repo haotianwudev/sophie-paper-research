@@ -5,7 +5,7 @@ find, fetch, read, summarize, score and backtest research papers, with the libra
 (a `wiki/` of Markdown pages plus `raw/` sources).
 
 It is a SOPHIE plugin in its own repo. SOPHIE finds it through two entry points:
-`sophie_code.plugins` (14 `paper_*` and 4 `book_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
+`sophie_code.plugins` (14 `paper_*` and 5 `book_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
 (the viewer's **Papers** and **Books** tabs). It also has a small command line, `sophie-papers`.
 
 ## Install
@@ -39,6 +39,7 @@ sophie-papers candidates [words] [--topic T]
 sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
 sophie-papers book-list [words] [--label L] [--unread]
 sophie-papers book-facts <raw/books/...>      NotebookLM reads the book once, prints its facts
+sophie-papers book-find <raw/books/...> "<words>"  check a fact in the book: page, chapter, passage
 sophie-papers book-save <args.json> [--by M]  write a book page (book_save's arguments as JSON)
 sophie-papers book-score <args.json> [--by M] score it
 ```
@@ -73,7 +74,7 @@ Every page says which model did the research: `paper_save`, `paper_score` and `p
 
 ## Tools (* asks first)
 
-Books: `book_list`, `book_facts`*, `book_save`*, `book_score` (see Books). Papers: `papers_status`, `paper_list`, `paper_find` (library + backlog + Semantic Scholar + arXiv), `paper_fetch`*,
+Books: `book_list`, `book_facts`*, `book_find`, `book_save`*, `book_score` (see Books). Papers: `papers_status`, `paper_list`, `paper_find` (library + backlog + Semantic Scholar + arXiv), `paper_fetch`*,
 `paper_read`, `paper_facts`*, `paper_save`*, `paper_score`, `paper_ideas`, `paper_test`, `paper_verdict`,
 `paper_candidates`, `paper_candidate`, `papers_import`*.
 
@@ -100,7 +101,14 @@ frontmatter (`book_status`, `book_labels`, `book_coverage`, `book_file`, `book_s
 
 Tools: `book_list` (pages; `unread=True`: files with no page), `book_facts`* (NotebookLM once: a temporary
 notebook gets the book and answers `books.PROMPT`, 13 cited parts; epub is turned into text first, .mobi is
-refused with the way out), `book_save`*, `book_score`.
+refused with the way out), `book_find` (check a fact in the book's own text: the page, chapter and passage),
+`book_save`*, `book_score`.
+
+**Check every number and chapter in the book before it goes on a page** (`book_find`). On the first book
+(Wolfinger, *Writing Naked Puts*) NotebookLM's facts were right, but its `[n]` marks are passage numbers, not
+chapters: six of the page's first chapter references were wrong until checked in the PDF, and one number was
+rounded ("an extra 5 or 10 cents" became "$0.10"). The prompt now asks for the chapter of every fact, and
+`book_facts` ends by saying to check.
 
 ## Facts from NotebookLM
 
