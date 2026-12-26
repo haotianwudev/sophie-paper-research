@@ -16,6 +16,26 @@ from sophie_paper_research.library import Library, later, slugify
 ASK_BEFORE = ["book_facts", "book_save"]
 
 
+def too_large(answer: str) -> bool:
+    return "toolarge" in answer.lower().replace(" ", "")
+
+
+def ask_split(nlm, nb: str, sid: str) -> tuple[bool, str]:
+    """Ask the book question; when NotebookLM refuses the answer as too large (a long book), ask it in 2, then 4,
+    then 13 parts (one per question), keeping every part that comes back. A part that still fails says so."""
+    ok, answer = nlm.ask(bk.PROMPT, nb, sources=[sid], timeout=420)
+    if ok or not too_large(answer):
+        return ok, answer
+    n_items = len(bk.prompt_items()[1])
+    for n in (2, 4, n_items):
+        parts = [nlm.ask(q, nb, sources=[sid], timeout=420) for q in bk.prompt_parts(n)]
+        if not any(not o and too_large(a) for o, a in parts) or n == n_items:
+            break
+    if not any(o for o, _ in parts):
+        return False, parts[0][1]
+    return True, "\n\n".join(a if o else f"(this part failed: {a[:200]})" for o, a in parts)
+
+
 def write_review(books: bk.BookLibrary, area: str, batch: bool = False) -> str:
     items = [b for b in books.books() if b.area == area]
     path = bk.review_page(area)
@@ -86,11 +106,7 @@ def make_book_tools(lib: Library, settings, model: str) -> list:
             ok, sid = nlm.add_file(nb, up, title=slug)
             if not ok:
                 return f"Error uploading {rel} to NotebookLM: {sid}"
-        ok, answer = nlm.ask(bk.PROMPT, nb, sources=[sid], timeout=420)
-        if not ok and "toolarge" in answer.lower().replace(" ", ""):   # a long book: ask in two halves
-            parts = [nlm.ask(q, nb, sources=[sid], new=True, timeout=420) for q in bk.prompt_halves()]
-            ok = all(o for o, _ in parts)
-            answer = "\n\n".join(a for _, a in parts) if ok else next(a for o, a in parts if not o)
+        ok, answer = ask_split(nlm, nb, sid)
         if not ok:
             return f"Error asking NotebookLM: {answer}"
         return clean(answer) + "\n\n" + bk.NEXT + "\nResearch labels (several may fit): " + \

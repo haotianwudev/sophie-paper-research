@@ -71,12 +71,27 @@ Give the chapter (number and title) with every fact, not only the citation numbe
 11. References: papers, books and studies it cites on option selling, the volatility risk premium or volatility (author, year, title).
 12. Research angles: questions or ideas the book suggests testing, and the conditions (market regime, IV or VIX level, events, time of year) where each one is meant to apply."""
 
-def prompt_halves() -> list[str]:
-    """PROMPT as two questions (parts 0-6, then 7-12), for a book whose full answer is too large for NotebookLM."""
+def prompt_items() -> tuple[str, list[str]]:
+    """PROMPT as its instruction head and its numbered questions (0-12)."""
     head, _, items = PROMPT.partition("\n\n0. ")
-    items = ("0. " + items).split("\n")
-    k = next(i for i, x in enumerate(items) if x.startswith("7. "))
-    return [head + "\n\n" + "\n".join(items[:k]), head + "\n\n" + "\n".join(items[k:])]
+    return head, ("0. " + items).split("\n")
+
+
+def prompt_parts(n: int) -> list[str]:
+    """PROMPT split into n questions of consecutive parts, each with the instruction head, for a book whose full
+    answer is too large for NotebookLM (n=2: parts 0-6 and 7-12)."""
+    head, items = prompt_items()
+    if n == 2:
+        k = next(i for i, x in enumerate(items) if x.startswith("7. "))
+        groups = [items[:k], items[k:]]
+    else:
+        size = -(-len(items) // n)
+        groups = [items[i:i + size] for i in range(0, len(items), size)]
+    return [head + "\n\n" + "\n".join(g) for g in groups if g]
+
+
+def prompt_halves() -> list[str]:
+    return prompt_parts(2)
 
 
 NEXT = ("These facts are not saved anywhere: use them now. Check every number and chapter you will put on the page "

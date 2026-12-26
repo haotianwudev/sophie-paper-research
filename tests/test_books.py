@@ -213,6 +213,19 @@ def test_facts_in_two_halves_when_the_answer_is_too_large(books, monkeypatch):
     monkeypatch.setattr(nlm, "ask", ask, raising=False)
     out = t["book_facts"].invoke({"file": "raw/books/options-trading/Writing Naked Puts - Wolfinger.pdf"})
     assert "first half" in out and "second half" in out and len(asked) == 3
+    # halves still too large: 4 parts, then one question per part
+    asked.clear()
+
+    def ask2(q, nb, sources=(), new=False, timeout=300):
+        asked.append(q)
+        import re
+
+        big = len(re.findall(r"(?m)^\d+\. ", q)) > 1   # the full prompt, halves and quarters are "too large"
+        return (False, "rpc failed (RPCResponseTooLargeError)") if big else (True, q.split("\n")[-1][:12])
+
+    monkeypatch.setattr(nlm, "ask", ask2, raising=False)
+    out = t["book_facts"].invoke({"file": "raw/books/options-trading/Writing Naked Puts - Wolfinger.pdf"})
+    assert len(asked) == 1 + 2 + 4 + 13 and "12. Research" in out and "0. Coverage" in out
     a, b = bk.prompt_halves()
     assert "0. Coverage" in a and "6. Rolling" in a and "7. Sizing" not in a and "12. Research angles" in b
     assert a.startswith("Answer only from this book") and b.startswith("Answer only from this book")
