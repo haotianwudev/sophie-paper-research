@@ -193,3 +193,26 @@ def test_find_checks_a_fact_with_its_chapter(books):
     assert "section" in t["book_find"].invoke({"file": "raw/books/options-trading/Covered Calls - Place.epub", "words": "first"})
     assert "not .mobi" in t["book_find"].invoke({"file": "raw/books/options-trading/Iron Condors - Wolfinger.mobi", "words": "x"})
     assert "chapter" in bk.PROMPT.lower() and "book_find" in bk.NEXT
+
+
+def test_facts_in_two_halves_when_the_answer_is_too_large(books, monkeypatch):
+    from sophie_code.extensions import notebooklm as nlm
+
+    root, home, lib, t = books
+    asked = []
+
+    def ask(q, nb, sources=(), new=False, timeout=300):
+        asked.append(q)
+        if len(asked) == 1:
+            return False, "rpc failed: chat.ask (RPCResponseTooLargeError)"
+        return True, ("first half" if "0. Coverage" in q else "second half")
+
+    monkeypatch.setattr(nlm, "ready", lambda: (True, ""), raising=False)
+    monkeypatch.setattr(nlm, "create", lambda title: (True, "nb"), raising=False)
+    monkeypatch.setattr(nlm, "add_file", lambda nb, path, title="", wait=600: (True, "src"), raising=False)
+    monkeypatch.setattr(nlm, "ask", ask, raising=False)
+    out = t["book_facts"].invoke({"file": "raw/books/options-trading/Writing Naked Puts - Wolfinger.pdf"})
+    assert "first half" in out and "second half" in out and len(asked) == 3
+    a, b = bk.prompt_halves()
+    assert "0. Coverage" in a and "6. Rolling" in a and "7. Sizing" not in a and "12. Research angles" in b
+    assert a.startswith("Answer only from this book") and b.startswith("Answer only from this book")

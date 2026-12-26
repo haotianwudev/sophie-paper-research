@@ -71,6 +71,14 @@ Give the chapter (number and title) with every fact, not only the citation numbe
 11. References: papers, books and studies it cites on option selling, the volatility risk premium or volatility (author, year, title).
 12. Research angles: questions or ideas the book suggests testing, and the conditions (market regime, IV or VIX level, events, time of year) where each one is meant to apply."""
 
+def prompt_halves() -> list[str]:
+    """PROMPT as two questions (parts 0-6, then 7-12), for a book whose full answer is too large for NotebookLM."""
+    head, _, items = PROMPT.partition("\n\n0. ")
+    items = ("0. " + items).split("\n")
+    k = next(i for i, x in enumerate(items) if x.startswith("7. "))
+    return [head + "\n\n" + "\n".join(items[:k]), head + "\n\n" + "\n".join(items[k:])]
+
+
 NEXT = ("These facts are not saved anywhere: use them now. Check every number and chapter you will put on the page "
         "with book_find (NotebookLM's [n] marks are not chapters, and its chapters can be wrong). Next: book_save (sections from these facts, the research "
         "labels that fit, its references; extract what helps the research, do not summarize the book), then book_score from the facts (replicable = can its rules be tested with "

@@ -100,8 +100,8 @@ frontmatter (`book_status`, `book_labels`, `book_coverage`, `book_file`, `book_s
 `synthesis/option-writing-book-review` (per field), written by code, with a by-label index.
 
 Tools: `book_list` (pages; `unread=True`: files with no page), `book_facts`* (NotebookLM once: a temporary
-notebook gets the book and answers `books.PROMPT`, 13 cited parts; epub is turned into text first, .mobi is
-refused with the way out), `book_find` (check a fact in the book's own text: the page, chapter and passage),
+notebook gets the book and answers `books.PROMPT`, 13 cited parts, asked in two halves when the answer is too large for NotebookLM;
+epub is turned into text first, .mobi is refused with the way out), `book_find` (check a fact in the book's own text: the page, chapter and passage),
 `book_save`*, `book_score`.
 
 **Check every number and chapter in the book before it goes on a page** (`book_find`). On the first book

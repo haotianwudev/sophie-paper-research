@@ -87,6 +87,10 @@ def make_book_tools(lib: Library, settings, model: str) -> list:
             if not ok:
                 return f"Error uploading {rel} to NotebookLM: {sid}"
         ok, answer = nlm.ask(bk.PROMPT, nb, sources=[sid], timeout=420)
+        if not ok and "toolarge" in answer.lower().replace(" ", ""):   # a long book: ask in two halves
+            parts = [nlm.ask(q, nb, sources=[sid], new=True, timeout=420) for q in bk.prompt_halves()]
+            ok = all(o for o, _ in parts)
+            answer = "\n\n".join(a for _, a in parts) if ok else next(a for o, a in parts if not o)
         if not ok:
             return f"Error asking NotebookLM: {answer}"
         return clean(answer) + "\n\n" + bk.NEXT + "\nResearch labels (several may fit): " + \
