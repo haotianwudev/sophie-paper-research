@@ -111,9 +111,9 @@ def model_name(settings) -> str:
     return f"{provider}/{model}" if provider and model else (model or provider or "unknown")
 
 
-def make_tools(lib: Library, settings) -> list:
+def make_tools(lib: Library, settings, by: str = "") -> list:
     store = lib.store
-    model = model_name(settings)
+    model = by or model_name(settings)   # by: who does the work outside SOPHIE (the sophie-papers CLI)
 
     def get(slug: str) -> Paper | None:
         return lib.get(slug)
@@ -183,7 +183,8 @@ def make_tools(lib: Library, settings) -> list:
 
     @tool
     def paper_fetch(url: str, slug: str, area: str, replace: bool = False) -> str:
-        """Download a paper's PDF into the wiki's raw/papers/<folder>/<slug>.pdf. slug =
+        """Download a paper's PDF into the wiki's raw/papers/<folder>/<slug>.pdf (url may also be a PDF file on this
+        machine, e.g. one the user downloaded: it is copied, never moved). slug =
         <first-author>[-<co-author>]-<year>-<short-title>, lowercase kebab-case; area = the wiki field the paper
         belongs to (options-vol, factor-investing, ...). The link must be the PDF itself, not a landing page. The
         file is checked before it goes into raw/: readable text, and the paper's title or an author on its first
@@ -204,10 +205,20 @@ def make_tools(lib: Library, settings) -> list:
                     "unreadable, call again with replace=True: it is moved to raw/papers/_replaced/, not deleted.")
         incoming = lib.home / "papers" / "incoming" / f"{slug}.pdf"
         incoming.unlink(missing_ok=True)
-        try:
-            got = download(url, incoming)
-        except DownloadError as exc:
-            return f"Error: {exc}"
+        local = Path(url.strip().strip('"')).expanduser() if not url.startswith(("http://", "https://")) else None
+        if local is not None:
+            if not local.is_file():
+                return f"Error: no file {local} (give the PDF's link, or a PDF file on this machine)"
+            if local.read_bytes()[:4] != b"%PDF":
+                return f"Error: {local.name} is not a PDF"
+            incoming.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(local, incoming)
+            got = {"bytes": incoming.stat().st_size}
+        else:
+            try:
+                got = download(url, incoming)
+            except DownloadError as exc:
+                return f"Error: {exc}"
         p = get(slug)
         c = pdfcheck.check(incoming, p.title if p and p.path else "", p.authors if p else "")
         if not c.ok:

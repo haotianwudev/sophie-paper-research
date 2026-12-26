@@ -1,6 +1,6 @@
 [project]
 name = "sophie-paper-research"
-version = "0.7.2"
+version = "0.7.3"
 description = "Paper research for SOPHIE: find, fetch, read, summarize, score and backtest research papers, and pull research angles out of books, in an LLM Wiki."
 readme = "README.md"
 license = "MIT"

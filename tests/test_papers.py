@@ -396,3 +396,29 @@ def test_pdf_check_fetch_replace_and_facts_refusal(wiki, monkeypatch):
     assert pdf.read_bytes() == b"%PDF-1.4 new" and len(list((root / "raw" / "papers" / "_replaced").glob("*.pdf"))) == 1
     assert "replaced" in [e["kind"] for e in lib.index.events(slug)]
     assert not [p for p in lib.papers() if "_replaced" in (p.pdf or "")]    # the old file is not listed as a paper
+
+
+def test_cli_paper_commands_local_pdf_and_by(wiki, tmp_path, capsys, monkeypatch):
+    """Outside SOPHIE (Claude Code): paper-fetch copies a PDF from this machine (checked, never moved), and
+    paper-score --by labels the page with whoever did the work."""
+    from sophie_paper_research import pdfcheck
+    from sophie_paper_research.cli import main
+
+    root, home = wiki
+    base = ["--wiki", str(root), "--home", str(home)]
+    monkeypatch.setattr(pdfcheck, "first_pages", lambda path, pages=2: "Event-Day Options. Jonathan H. Wright. " + "options " * 60)
+    src = tmp_path / "w28306.pdf"
+    src.write_bytes(b"%PDF-1.4 event day")
+    assert main(base + ["paper-fetch", str(src), "wright-2020-event-day-options", "options-vol"]) == 0
+    assert "saved raw/papers/option-writing/wright-2020-event-day-options.pdf" in capsys.readouterr().out
+    assert src.is_file() and (root / "raw/papers/option-writing/wright-2020-event-day-options.pdf").read_bytes() == src.read_bytes()
+    (tmp_path / "notpdf.pdf").write_text("hello")
+    assert main(base + ["paper-fetch", str(tmp_path / "notpdf.pdf"), "x-2020-y", "options-vol"]) == 1
+    assert "not a PDF" in capsys.readouterr().out
+
+    args = tmp_path / "score.json"
+    args.write_text(json.dumps({"slug": "bates-2008-market-for-crash-risk", "relevance": 5, "evidence": 4, "replicable": 4,
+                                "risk": 4, "novelty": 3, "why": {}, "for_research": "Informs B1."}), encoding="utf-8")
+    assert main(base + ["paper-score", str(args), "--by", "anthropic/claude-opus-5-5"]) == 0
+    p = Library(WikiStore(root), home).get("bates-2008-market-for-crash-risk")
+    assert p.scored_by == "anthropic/claude-opus-5-5" and p.score == 80

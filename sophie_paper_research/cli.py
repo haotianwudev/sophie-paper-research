@@ -6,6 +6,11 @@
     sophie-papers find "<query>"         library, backlog, Semantic Scholar, arXiv
     sophie-papers candidates [words] [--topic T]
     sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
+    sophie-papers paper-fetch <link or file.pdf> <slug> <area> [--replace]   a PDF into raw/papers/ (checked)
+    sophie-papers paper-facts <slug>                  NotebookLM reads the paper's PDF once, prints its facts
+    sophie-papers paper-read <slug> [--pages 1-6]     the PDF's text, to check a number
+    sophie-papers paper-save|paper-score|paper-verdict <args.json> --by provider/model
+                                                      the tool with these arguments, labelled with who did it
     sophie-papers book-list [words] [--label L] [--unread]
     sophie-papers book-facts <raw/books/...>          NotebookLM reads the book once, prints its facts
     sophie-papers book-find <raw/books/...> "<words>"  check a fact: page, chapter and passage
@@ -76,6 +81,21 @@ def main(argv: list[str] | None = None) -> int:
         b = sub.add_parser(name)
         b.add_argument("args", help="a JSON file with the tool's arguments")
         b.add_argument("--by", default="", help="provider/model that wrote or scored it")
+    pf = sub.add_parser("paper-fetch", help="a PDF (link or file on this machine) into raw/papers/")
+    pf.add_argument("url")
+    pf.add_argument("slug")
+    pf.add_argument("area")
+    pf.add_argument("--replace", action="store_true")
+    pa = sub.add_parser("paper-facts", help="NotebookLM reads the paper's PDF once and answers the fact questions")
+    pa.add_argument("slug")
+    pr = sub.add_parser("paper-read", help="the paper's PDF text, in page ranges")
+    pr.add_argument("slug")
+    pr.add_argument("--pages", default="")
+    pr.add_argument("--max-chars", type=int, default=30000)
+    for name in ("paper-save", "paper-score", "paper-verdict"):
+        b = sub.add_parser(name)
+        b.add_argument("args", help="a JSON file with the tool's arguments")
+        b.add_argument("--by", default="", help="provider/model that wrote, scored or judged it")
     a = ap.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
@@ -83,7 +103,18 @@ def main(argv: list[str] | None = None) -> int:
     lib, settings = open_library(a.wiki, a.home)
     from sophie_paper_research.tools import card, make_tools
 
-    tools = {t.name: t for t in make_tools(lib, settings)}
+    tools = {t.name: t for t in make_tools(lib, settings, getattr(a, "by", "") or "")}
+    if a.cmd.startswith("paper-"):
+        if a.cmd == "paper-fetch":
+            out = tools["paper_fetch"].invoke({"url": a.url, "slug": a.slug, "area": a.area, "replace": a.replace})
+        elif a.cmd == "paper-facts":
+            out = tools["paper_facts"].invoke({"slug": a.slug})
+        elif a.cmd == "paper-read":
+            out = tools["paper_read"].invoke({"slug": a.slug, "pages": a.pages, "max_chars": a.max_chars})
+        else:
+            out = tools[a.cmd.replace("-", "_")].invoke(json.loads(Path(a.args).read_text(encoding="utf-8")))
+        print(out)
+        return 1 if out.startswith("Error") else 0
     if a.cmd.startswith("book-"):
         from sophie_paper_research.book_tools import make_book_tools
         from sophie_paper_research.tools import model_name

@@ -37,6 +37,10 @@ sophie-papers show <slug>            a paper's card and history
 sophie-papers find "<query>"         library, backlog, Semantic Scholar, arXiv (--offline: no web)
 sophie-papers candidates [words] [--topic T]
 sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
+sophie-papers paper-fetch <link or file.pdf> <slug> <area> [--replace]  a PDF into raw/papers/ (checked; a file is copied)
+sophie-papers paper-facts <slug>                 NotebookLM reads the paper once, prints its facts
+sophie-papers paper-read <slug> [--pages 1-6]    the PDF text, to check a number
+sophie-papers paper-save|paper-score|paper-verdict <args.json> [--by M]  the tool, labelled with who did it
 sophie-papers book-list [words] [--label L] [--unread]
 sophie-papers book-facts <raw/books/...>      NotebookLM reads the book once, prints its facts
 sophie-papers book-find <raw/books/...> "<words>"  check a fact in the book: page, chapter, passage
@@ -48,7 +52,8 @@ The book-* commands let another agent run the book workflow without SOPHIE (Clau
 skill does); `--by` names the model that wrote or scored the page.
 
 It reads SOPHIE's settings (`SOPHIE_WIKI_DIR`, `SOPHIE_HOME`; or `--wiki`, `--home`). Reading, writing
-and scoring papers is done by SOPHIE with the tools.
+and scoring papers is done by SOPHIE with the tools, or from outside SOPHIE (e.g. Claude Code) with the `paper-*`
+commands: `--by` names the model that did the work, shown on the page like SOPHIE's own.
 
 ## The model
 
