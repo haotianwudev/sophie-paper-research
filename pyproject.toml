@@ -1,7 +1,7 @@
 [project]
 name = "sophie-paper-research"
-version = "0.6.1"
-description = "Paper research for SOPHIE: find, fetch, read, summarize, score and backtest research papers in an LLM Wiki."
+version = "0.7.0"
+description = "Paper research for SOPHIE: find, fetch, read, summarize, score and backtest research papers, and pull research angles out of books, in an LLM Wiki."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -25,6 +25,7 @@ papers = "sophie_paper_research.plugin:load"
 
 [project.entry-points."sophie_code.viewer_tabs"]
 papers = "sophie_paper_research.viewer:tab"
+books = "sophie_paper_research.books_viewer:tab"
 
 [dependency-groups]
 # Develop and test on its own: SOPHIE from GitHub (docs: PDF reading; quant: paper_test's runner).

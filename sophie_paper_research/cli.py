@@ -6,9 +6,15 @@
     sophie-papers find "<query>"         library, backlog, Semantic Scholar, arXiv
     sophie-papers candidates [words] [--topic T]
     sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
+    sophie-papers book-list [words] [--label L] [--unread]
+    sophie-papers book-facts <raw/books/...>          NotebookLM reads the book once, prints its facts
+    sophie-papers book-save <args.json> [--by M]      write a book page (the book_save arguments as JSON)
+    sophie-papers book-score <args.json> [--by M]     score it (the book_score arguments as JSON)
 
 The wiki is SOPHIE_WIKI_DIR (or --wiki), the data folder SOPHIE_HOME (or --home), as in SOPHIE's .env.
-Reading, scoring and writing papers is SOPHIE's job: ask her ("/papers", "score the unscored papers").
+Reading, scoring and writing papers is SOPHIE's job: ask her ("/papers", "score the unscored papers"). The book-*
+commands let another agent (Claude Code's book-research skill) run the book workflow without SOPHIE: --by names
+the model that wrote or scored the page (default: SOPHIE's model).
 """
 
 from __future__ import annotations
@@ -55,6 +61,16 @@ def main(argv: list[str] | None = None) -> int:
     cd.add_argument("--limit", type=int, default=30)
     im = sub.add_parser("import")
     im.add_argument("--yes", action="store_true", help="really import (backs the wiki up first)")
+    bl = sub.add_parser("book-list")
+    bl.add_argument("words", nargs="*")
+    bl.add_argument("--label", default="")
+    bl.add_argument("--unread", action="store_true", help="files in raw/books/ with no page yet")
+    bf = sub.add_parser("book-facts")
+    bf.add_argument("file")
+    for name in ("book-save", "book-score"):
+        b = sub.add_parser(name)
+        b.add_argument("args", help="a JSON file with the tool's arguments")
+        b.add_argument("--by", default="", help="provider/model that wrote or scored it")
     a = ap.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
@@ -63,6 +79,20 @@ def main(argv: list[str] | None = None) -> int:
     from sophie_paper_research.tools import card, make_tools
 
     tools = {t.name: t for t in make_tools(lib, settings)}
+    if a.cmd.startswith("book-"):
+        from sophie_paper_research.book_tools import make_book_tools
+        from sophie_paper_research.tools import model_name
+
+        books = {t.name: t for t in make_book_tools(lib, settings, getattr(a, "by", "") or model_name(settings))}
+        if a.cmd == "book-list":
+            out = books["book_list"].invoke({"query": " ".join(a.words), "label": a.label, "unread": a.unread})
+        elif a.cmd == "book-facts":
+            out = books["book_facts"].invoke({"file": a.file})
+        else:
+            args = json.loads(Path(a.args).read_text(encoding="utf-8"))
+            out = books[a.cmd.replace("-", "_")].invoke(args)
+        print(out)
+        return 1 if out.startswith("Error") else 0
     if a.cmd == "status":
         out = tools["papers_status"].invoke({})
     elif a.cmd == "list":

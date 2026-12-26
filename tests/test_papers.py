@@ -249,7 +249,7 @@ def test_plugin_loads_with_a_wiki_and_the_viewer_tab(wiki):
     root, home = wiki
     ctx = SimpleNamespace(settings=SimpleNamespace(home=home, wiki_dir=str(root), project=None), cwd=root, llm=None)
     p = plugin.load(ctx)
-    assert p.name == "papers" and {"paper_fetch", "paper_save", "papers_import", "paper_facts"} == set(p.ask_before)
+    assert p.name == "papers" and {"paper_fetch", "paper_save", "papers_import", "paper_facts"} <= set(p.ask_before)
     assert p.commands[0].name == "/papers" and "relevance" in p.prompt and "30%" in p.prompt
     assert "paper_facts" in p.prompt and "paper's own market and period" in p.prompt
     from sophie_code.extensions import wiki as wiki_mod

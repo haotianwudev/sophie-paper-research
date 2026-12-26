@@ -5,8 +5,8 @@ find, fetch, read, summarize, score and backtest research papers, with the libra
 (a `wiki/` of Markdown pages plus `raw/` sources).
 
 It is a SOPHIE plugin in its own repo. SOPHIE finds it through two entry points:
-`sophie_code.plugins` (14 `paper_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
-(the viewer's **Papers** tab). It also has a small command line, `sophie-papers`.
+`sophie_code.plugins` (14 `paper_*` and 4 `book_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
+(the viewer's **Papers** and **Books** tabs). It also has a small command line, `sophie-papers`.
 
 ## Install
 
@@ -37,7 +37,14 @@ sophie-papers show <slug>            a paper's card and history
 sophie-papers find "<query>"         library, backlog, Semantic Scholar, arXiv (--offline: no web)
 sophie-papers candidates [words] [--topic T]
 sophie-papers import [--yes]         bring a hand-made library under the plugin (dry run without --yes)
+sophie-papers book-list [words] [--label L] [--unread]
+sophie-papers book-facts <raw/books/...>      NotebookLM reads the book once, prints its facts
+sophie-papers book-save <args.json> [--by M]  write a book page (book_save's arguments as JSON)
+sophie-papers book-score <args.json> [--by M] score it
 ```
+
+The book-* commands let another agent run the book workflow without SOPHIE (Claude Code's `book-research`
+skill does); `--by` names the model that wrote or scored the page.
 
 It reads SOPHIE's settings (`SOPHIE_WIKI_DIR`, `SOPHIE_HOME`; or `--wiki`, `--home`). Reading, writing
 and scoring papers is done by SOPHIE with the tools.
@@ -66,9 +73,34 @@ Every page says which model did the research: `paper_save`, `paper_score` and `p
 
 ## Tools (* asks first)
 
-`papers_status`, `paper_list`, `paper_find` (library + backlog + Semantic Scholar + arXiv), `paper_fetch`*,
+Books: `book_list`, `book_facts`*, `book_save`*, `book_score` (see Books). Papers: `papers_status`, `paper_list`, `paper_find` (library + backlog + Semantic Scholar + arXiv), `paper_fetch`*,
 `paper_read`, `paper_facts`*, `paper_save`*, `paper_score`, `paper_ideas`, `paper_test`, `paper_verdict`,
 `paper_candidates`, `paper_candidate`, `papers_import`*.
+
+## Books
+
+The books under the wiki's `raw/books/` that bear on the research get a page too, but **not a summary**: a book
+page holds only what can help the research and the strategy (the user's call, 2026-12-25):
+
+| Section | What goes in it |
+|---|---|
+| header | authors, year, the `raw/books/` file, **research labels** (several), option-writing coverage (none / a little / a lot) |
+| Research Angles | each idea worth testing, *when* it is meant to apply (regime, IV or VIX level, event), the book's numbers and chapter, and which of our rules or studies it bears on; under `### <label>` headings |
+| Parameters and Conditions | a table of every parameter the book gives: delta, % OTM, DTE, profit target, stop, roll trigger, size, IV/VIX thresholds |
+| Evidence and Limits | what the claims rest on (backtests and their periods, or examples and opinion) |
+| Score, How It Can Help Our Research | the paper rubric (replicable = its rules are testable with our data), written by `book_score` |
+| References to Follow Up | papers and books it cites; papers join the paper backlog (`surfaced_by book:<slug>`) |
+
+A book covers many parts of the research, so it carries several labels (`books.LABELS`: put-writing,
+strike-selection, expiration-choice, entry-timing, trade-management, rolling, position-sizing, tail-risk,
+volatility-surface, ...); the **Books** tab (`/books`, `/books?slug=<slug>`) filters by them. State is flat `book_*`
+frontmatter (`book_status`, `book_labels`, `book_coverage`, `book_file`, `book_score`, `book_scores`,
+`book_written_by`, ...), written only by the tools (`OWNED_PAGES["book_"]`). The ranking is
+`synthesis/option-writing-book-review` (per field), written by code, with a by-label index.
+
+Tools: `book_list` (pages; `unread=True`: files with no page), `book_facts`* (NotebookLM once: a temporary
+notebook gets the book and answers `books.PROMPT`, 13 cited parts; epub is turned into text first, .mobi is
+refused with the way out), `book_save`*, `book_score`.
 
 ## Facts from NotebookLM
 

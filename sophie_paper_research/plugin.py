@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from sophie_paper_research import score as scoring
 from sophie_paper_research.library import STAGES, Library
-from sophie_paper_research.tools import ASK_BEFORE, board, card, make_tools
+from sophie_paper_research.book_tools import ASK_BEFORE as BOOK_ASK_BEFORE
+from sophie_paper_research.book_tools import make_book_tools
+from sophie_paper_research.tools import ASK_BEFORE, board, card, make_tools, model_name
 
 PROMPT = """## Paper research (the paper_* tools)
 The wiki is the paper library: each paper is a `source` page (`wiki/<field>/<slug>.md`, slug
@@ -30,6 +32,14 @@ study or rule it informs, what to test next, what data or feature to add): the p
 the paper) → compare with the paper's own numbers → `paper_verdict` (yes / partly / no).
 **Backlog:** `paper_candidates` before searching online; `paper_candidate` to add or close one.
 Report numbers from the paper or a run exactly; never invent a result, a page or a citation.
+
+## Books (the book_* tools)
+Books under `raw/books/` get a `source` page too (label "Book", `book_*` fields written only by these tools), but
+**not a summary**: only what helps the research and the strategy: the research angles and when each applies, the
+parameters with their numbers, the evidence behind them, and the references (papers join the backlog). A book
+carries several research labels. `book_list(unread=True)` → `book_facts(file)` (NotebookLM, once) →
+`book_save` → `book_score` (the paper rubric; replicable = its rules are testable with our data). The ranking is
+`synthesis/option-writing-book-review`, written by code.
 """
 
 
@@ -78,6 +88,8 @@ def load(ctx):
         return None
     # wiki_write_page refuses paper pages and names the tool that owns them
     wiki.OWNED_PAGES["paper_"] = "paper_save (and paper_score / paper_verdict for the code-written sections)"
+    wiki.OWNED_PAGES["book_"] = "book_save (and book_score for the Score section)"
     lib = Library(WikiStore(root), ctx.settings.home)
-    return plugins.Plugin(name="papers", tools=make_tools(lib, ctx.settings), ask_before=list(ASK_BEFORE),
+    tools = make_tools(lib, ctx.settings) + make_book_tools(lib, ctx.settings, model_name(ctx.settings))
+    return plugins.Plugin(name="papers", tools=tools, ask_before=list(ASK_BEFORE) + BOOK_ASK_BEFORE,
                           prompt=prompt(), commands=[_command(lib)])
