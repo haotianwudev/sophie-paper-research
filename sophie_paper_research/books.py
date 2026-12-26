@@ -266,7 +266,8 @@ def sections(path: Path) -> list[tuple[str, str]]:
         for i, page in enumerate(PdfReader(str(path)).pages, 1):
             text = page.extract_text() or ""
             m = CHAPTER.search(text[:300])
-            if m and len(re.findall(r"chapter\s+\d+", text, re.I)) <= 2:
+            toc = m and (re.search(r"\.{4,}|…{2,}", m.group(1)) or len(re.findall(r"chapter\s+\d+", text, re.I)) > 2)
+            if m and not toc:   # a contents page (dot leaders, several chapters) does not open a chapter
                 chapter = re.sub(r"\s+", " ", m.group(1)).strip()
             out.append((f"p. {i}" + (f" · {chapter}" if chapter else ""), text))
         return out

@@ -216,3 +216,21 @@ def test_facts_in_two_halves_when_the_answer_is_too_large(books, monkeypatch):
     a, b = bk.prompt_halves()
     assert "0. Coverage" in a and "6. Rolling" in a and "7. Sizing" not in a and "12. Research angles" in b
     assert a.startswith("Answer only from this book") and b.startswith("Answer only from this book")
+
+
+def test_contents_lines_do_not_open_a_chapter(monkeypatch, tmp_path):
+    pages = ["Chapter 2: Placing a Trade ..........................................  45", "Chapter 1 The Horse Race\nsell time",
+             "more on the race", "Chapter 2 Placing a Trade\nDelta 10"]
+
+    class Page:
+        def __init__(self, t):
+            self.t = t
+
+        def extract_text(self):
+            return self.t
+
+    import pypdf
+    monkeypatch.setattr(pypdf, "PdfReader", lambda path: SimpleNamespace(pages=[Page(x) for x in pages]))
+    where = [w for w, _ in bk.sections(tmp_path / "b.pdf")]
+    assert where == ["p. 1", "p. 2 · Chapter 1 The Horse Race", "p. 3 · Chapter 1 The Horse Race",
+                     "p. 4 · Chapter 2 Placing a Trade"]
