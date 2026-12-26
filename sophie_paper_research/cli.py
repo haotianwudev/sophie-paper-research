@@ -13,7 +13,7 @@
     sophie-papers paper-save|paper-score|paper-verdict <args.json> --by provider/model
                                                       the tool with these arguments, labelled with who did it
     sophie-papers book-list [words] [--label L] [--unread]
-    sophie-papers book-facts <raw/books/...>          NotebookLM reads the book once, prints its facts
+    sophie-papers book-facts <raw/books/...> [--kind options|quant]   NotebookLM reads the book once
     sophie-papers book-find <raw/books/...> "<words>"  check a fact: page, chapter and passage
     sophie-papers book-save <args.json> [--by M]      write a book page (the book_save arguments as JSON)
     sophie-papers book-score <args.json> [--by M]     score it (the book_score arguments as JSON)
@@ -74,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     bl.add_argument("--unread", action="store_true", help="files in raw/books/ with no page yet")
     bf = sub.add_parser("book-facts")
     bf.add_argument("file")
+    bf.add_argument("--kind", default="options", help="options (default) or quant")
     bn = sub.add_parser("book-find")
     bn.add_argument("file")
     bn.add_argument("words")
@@ -145,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "book-find":
             out = books["book_find"].invoke({"file": a.file, "words": a.words, "limit": a.limit})
         elif a.cmd == "book-facts":
-            out = books["book_facts"].invoke({"file": a.file})
+            out = books["book_facts"].invoke({"file": a.file, "kind": a.kind})
         else:
             args = json.loads(Path(a.args).read_text(encoding="utf-8"))
             out = books[a.cmd.replace("-", "_")].invoke(args)

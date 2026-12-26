@@ -1,4 +1,6 @@
-"""The book library: the books under the wiki's `raw/books/` that bear on our research, each with a `source` page.
+"""The book library: the books under the wiki's `raw/books/` that bear on our research, each with a `source` page. The
+scope is quant strategy research in general (options and volatility first; factors, stat arb, trend, portfolio
+construction, risk, ML, microstructure too).
 
 Papers make one claim; a book covers many parts of the research at once (strikes, expirations, management,
 sizing, tail risk...), so a book carries several **research labels** (`book_labels`, from `LABELS`) and the
@@ -51,6 +53,20 @@ LABELS = {
     "backtesting-systems": "systematic rules, optimisation, backtests",
     "psychology-discipline": "trader psychology, discipline, plans",
     "earnings-events": "event and earnings volatility",
+    "long-volatility": "buying options or volatility: straddles, tail hedges, long VIX",
+    "directional-options": "options as directional trades: calls, puts, debit spreads, timing",
+    "hedging-protection": "protecting a portfolio: puts, collars, overlays, their cost",
+    # beyond options: quant strategy research in general (the user's scope, 2026-12-25)
+    "factor-investing": "cross-sectional factors and premia: value, momentum, quality, low risk",
+    "portfolio-construction": "optimisation, risk models, allocation, rebalancing",
+    "risk-management": "drawdown control, risk limits, stops, regime risk",
+    "statistical-arbitrage": "pairs, mean reversion, short-horizon signals",
+    "trend-momentum": "time-series momentum, trend following, breakouts",
+    "market-microstructure": "order book, execution, transaction costs, market impact",
+    "machine-learning": "ML and statistical learning for signals, sizing or regimes",
+    "macro-regimes": "macro cycles, rates, regimes and their effect on strategies",
+    "technical-analysis": "chart patterns and indicators as testable signals",
+    "behavioral-finance": "investor biases and sentiment as a source of returns",
 }
 
 PROMPT = """Answer only from this book, with a citation for every fact. If the book does not say, write "not stated". Use these headings:
@@ -71,16 +87,16 @@ Give the chapter (number and title) with every fact, not only the citation numbe
 11. References: papers, books and studies it cites on option selling, the volatility risk premium or volatility (author, year, title).
 12. Research angles: questions or ideas the book suggests testing, and the conditions (market regime, IV or VIX level, events, time of year) where each one is meant to apply."""
 
-def prompt_items() -> tuple[str, list[str]]:
-    """PROMPT as its instruction head and its numbered questions (0-12)."""
-    head, _, items = PROMPT.partition("\n\n0. ")
+def prompt_items(prompt: str = "") -> tuple[str, list[str]]:
+    """A book prompt (default PROMPT) as its instruction head and its numbered questions (0-12)."""
+    head, _, items = (prompt or PROMPT).partition("\n\n0. ")
     return head, ("0. " + items).split("\n")
 
 
-def prompt_parts(n: int) -> list[str]:
+def prompt_parts(n: int, prompt: str = "") -> list[str]:
     """PROMPT split into n questions of consecutive parts, each with the instruction head, for a book whose full
     answer is too large for NotebookLM (n=2: parts 0-6 and 7-12)."""
-    head, items = prompt_items()
+    head, items = prompt_items(prompt)
     if n == 2:
         k = next(i for i, x in enumerate(items) if x.startswith("7. "))
         groups = [items[:k], items[k:]]
@@ -92,6 +108,31 @@ def prompt_parts(n: int) -> list[str]:
 
 def prompt_halves() -> list[str]:
     return prompt_parts(2)
+
+
+QUANT_PROMPT = """Answer only from this book, with a citation for every fact. If the book does not say, write "not stated". Use these headings:
+
+Give the chapter (number and title) with every fact, not only the citation number.
+
+0. Coverage: which strategies or research methods the book covers (factors, trend, mean reversion, stat arb, options, portfolio construction, risk, execution, machine learning), and how deeply; name the chapters.
+1. Thesis: the book's main claims about where returns come from, with the numbers it gives.
+2. Signals: each signal or rule it defines, with its exact definition, lookbacks and thresholds.
+3. Data and periods: markets, instruments, sample periods, frequencies, data sources.
+4. Evidence: backtests or studies and their numbers (returns, Sharpe, drawdowns, t-stats); in-sample or out-of-sample.
+5. Costs and capacity: transaction costs, slippage, turnover, capacity, and how results change after costs.
+6. Risk: drawdowns, crashes, crowding, regime failures, with numbers; risk limits and stops it recommends.
+7. Sizing and portfolio: position sizing, leverage, volatility targeting, Kelly, diversification, rebalancing.
+8. Regimes: when each strategy works or fails (market regimes, volatility, rates, crises), with the evidence.
+9. Implementation: practical steps, pitfalls, overfitting and backtest biases it warns about.
+10. Options and volatility: anything on options, volatility or the volatility risk premium.
+11. References: papers, books and studies it cites (author, year, title).
+12. Research angles: questions or ideas the book suggests testing, and the conditions where each applies."""
+
+KINDS = ("options", "quant")
+
+
+def prompt_for(kind: str) -> str:
+    return QUANT_PROMPT if kind == "quant" else PROMPT
 
 
 NEXT = ("These facts are not saved anywhere: use them now. Check every number and chapter you will put on the page "
@@ -300,18 +341,39 @@ def clip_line(text: str, n: int = 60) -> str:
     return line[:n]
 
 
+WINDOW, OVERLAP = 4000, 600
+
+
+def windows(pieces: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Long pieces (an epub that comes out as one section) cut into overlapping windows, so a search finds every
+    place and the words must stand near each other; the label says roughly where ("... · ~12% in")."""
+    out = []
+    for where, text in pieces:
+        flat = re.sub(r"\s+", " ", text)
+        if len(flat) <= WINDOW + OVERLAP:
+            out.append((where, flat))
+            continue
+        for start in range(0, len(flat), WINDOW):
+            out.append((f"{where} · ~{100 * start // len(flat)}% in", flat[max(0, start - OVERLAP):start + WINDOW]))
+    return out
+
+
 def find(path: Path, words: str, limit: int = 8, around: int = 160) -> list[dict]:
     """Where the book says something: every piece holding all the words (case ignored; a phrase in quotes must
     appear as written), with its page and chapter and a passage around the first word."""
     phrases = re.findall(r'"([^"]+)"', words)
     terms = [t.lower() for t in phrases + re.sub(r'"[^"]+"', " ", words).split()]
-    hits = []
-    for where, text in sections(path):
-        flat = re.sub(r"\s+", " ", text)
+    hits, seen = [], set()
+    for where, flat in windows(sections(path)):
         low = flat.lower()
         if terms and all(t in low for t in terms):
             k = low.find(terms[0])
-            hits.append({"where": where, "passage": flat[max(0, k - around):k + len(terms[0]) + around].strip()})
+            passage = flat[max(0, k - around):k + len(terms[0]) + around].strip()
+            key = flat[max(0, k - 60):k + len(terms[0]) + 60]
+            if key in seen:
+                continue   # the same place, seen again through a window's overlap
+            seen.add(key)
+            hits.append({"where": where, "passage": passage})
             if len(hits) >= limit:
                 break
     return hits

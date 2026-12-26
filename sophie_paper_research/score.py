@@ -9,7 +9,7 @@ from __future__ import annotations
 
 # (key, weight in %, what a 5 means, what a 1 means)
 RUBRIC = (
-    ("relevance", 30, "directly about a strategy the user trades or researches (e.g. SPX option writing)",
+    ("relevance", 30, "directly about a strategy the user trades or researches (quant strategy research on any market: option writing, volatility, factors, systematic trading)",
      "unrelated to the user's markets and horizons"),
     ("evidence", 25, "long sample, a real holdout or several markets, results after costs, significance "
      "reported, robust to choices", "short sample, in-sample only, before costs, fragile"),

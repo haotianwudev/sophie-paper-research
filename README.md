@@ -93,7 +93,8 @@ Books: `book_list`, `book_facts`*, `book_find`, `book_save`*, `book_score` (see 
 
 ## Books
 
-The books under the wiki's `raw/books/` that bear on the research get a page too, but **not a summary**: a book
+The books under the wiki's `raw/books/` that bear on the research (quant strategy research in general; options
+first) get a page too, but **not a summary**: a book
 page holds only what can help the research and the strategy (the user's call, 2026-12-25):
 
 | Section | What goes in it |
@@ -107,14 +108,17 @@ page holds only what can help the research and the strategy (the user's call, 20
 
 A book covers many parts of the research, so it carries several labels (`books.LABELS`: put-writing,
 strike-selection, expiration-choice, entry-timing, trade-management, rolling, position-sizing, tail-risk,
-volatility-surface, ...); the **Books** tab (`/books`, `/books?slug=<slug>`) filters by them. State is flat `book_*`
+volatility-surface, ..., and for the rest of quant strategy research factor-investing, portfolio-construction,
+risk-management, statistical-arbitrage, trend-momentum, market-microstructure, machine-learning, macro-regimes, ...); the **Books** tab (`/books`, `/books?slug=<slug>`) filters by them. State is flat `book_*`
 frontmatter (`book_status`, `book_labels`, `book_coverage`, `book_file`, `book_score`, `book_scores`,
 `book_written_by`, ...), written only by the tools (`OWNED_PAGES["book_"]`). The ranking is
 `synthesis/option-writing-book-review` (per field), written by code, with a by-label index.
 
-Tools: `book_list` (pages; `unread=True`: files with no page), `book_facts`* (NotebookLM once: a temporary
+Tools: `book_list` (pages; `unread=True`: files with no page), `book_facts`* (`kind="options"` or `"quant"`, the
+question set; NotebookLM once: a temporary
 notebook gets the book and answers `books.PROMPT`, 13 cited parts, asked in 2, 4, then 13 parts when the answer is too large for NotebookLM (Natenberg needed 4);
-epub is turned into text first, .mobi is refused with the way out), `book_find` (check a fact in the book's own text: the page, chapter and passage),
+epub is turned into text first, .mobi is refused with the way out), `book_find` (check a fact in the book's own text: the page, chapter and passage; a long epub is searched in
+overlapping windows),
 `book_save`*, `book_score`.
 
 **Check every number and chapter in the book before it goes on a page** (`book_find`). On the first book

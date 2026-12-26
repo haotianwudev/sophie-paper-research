@@ -247,3 +247,31 @@ def test_contents_lines_do_not_open_a_chapter(monkeypatch, tmp_path):
     where = [w for w, _ in bk.sections(tmp_path / "b.pdf")]
     assert where == ["p. 1", "p. 2 · Chapter 1 The Horse Race", "p. 3 · Chapter 1 The Horse Race",
                      "p. 4 · Chapter 2 Placing a Trade"]
+
+
+def test_find_in_a_long_single_section(books):
+    root, home, lib, t = books
+    txt = root / "raw" / "books" / "options-trading" / "Long.txt"
+    filler = "lorem ipsum dolor " * 400
+    txt.write_text(filler + "first: sell the 10 delta put. " + filler + "second: sell the 10 delta put again. " + filler,
+                   encoding="utf-8")
+    out = t["book_find"].invoke({"file": "raw/books/options-trading/Long.txt", "words": '"10 delta" put'})
+    assert "first:" in out and "second:" in out and "% in" in out and out.count("first:") == 1
+    assert "not found" in t["book_find"].invoke({"file": "raw/books/options-trading/Long.txt", "words": "first again"})
+
+
+def test_quant_kind_asks_the_quant_questions(books, monkeypatch):
+    from sophie_code.extensions import notebooklm as nlm
+
+    root, home, lib, t = books
+    asked = []
+    monkeypatch.setattr(nlm, "ready", lambda: (True, ""), raising=False)
+    monkeypatch.setattr(nlm, "create", lambda title: (True, "nb"), raising=False)
+    monkeypatch.setattr(nlm, "add_file", lambda nb, path, title="", wait=600: (True, "src"), raising=False)
+    monkeypatch.setattr(nlm, "ask", lambda q, nb, sources=(), new=False, timeout=300: (asked.append(q), (True, "ok"))[1],
+                        raising=False)
+    f = "raw/books/options-trading/Writing Naked Puts - Wolfinger.pdf"
+    t["book_facts"].invoke({"file": f, "kind": "quant"})
+    assert "2. Signals" in asked[-1] and "Strikes" not in asked[-1]
+    assert "kind is one of" in t["book_facts"].invoke({"file": f, "kind": "poetry"})
+    assert len(bk.prompt_parts(2, bk.QUANT_PROMPT)) == 2 and "factor-investing" in bk.LABELS

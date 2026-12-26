@@ -20,15 +20,16 @@ def too_large(answer: str) -> bool:
     return "toolarge" in answer.lower().replace(" ", "")
 
 
-def ask_split(nlm, nb: str, sid: str) -> tuple[bool, str]:
+def ask_split(nlm, nb: str, sid: str, prompt: str = "") -> tuple[bool, str]:
     """Ask the book question; when NotebookLM refuses the answer as too large (a long book), ask it in 2, then 4,
     then 13 parts (one per question), keeping every part that comes back. A part that still fails says so."""
-    ok, answer = nlm.ask(bk.PROMPT, nb, sources=[sid], timeout=420)
+    prompt = prompt or bk.PROMPT
+    ok, answer = nlm.ask(prompt, nb, sources=[sid], timeout=420)
     if ok or not too_large(answer):
         return ok, answer
-    n_items = len(bk.prompt_items()[1])
+    n_items = len(bk.prompt_items(prompt)[1])
     for n in (2, 4, n_items):
-        parts = [nlm.ask(q, nb, sources=[sid], timeout=420) for q in bk.prompt_parts(n)]
+        parts = [nlm.ask(q, nb, sources=[sid], timeout=420) for q in bk.prompt_parts(n, prompt)]
         if not any(not o and too_large(a) for o, a in parts) or n == n_items:
             break
     if not any(o for o, _ in parts):
@@ -78,12 +79,16 @@ def make_book_tools(lib: Library, settings, model: str) -> list:
         return "\n".join(book_card(b) for b in bs) or "no book pages match (book_list(unread=True) for the files)"
 
     @tool
-    def book_facts(file: str) -> str:
+    def book_facts(file: str, kind: str = "options") -> str:
         """What a book says that bears on our research, each fact cited, read from the whole book by Google
         NotebookLM: coverage, thesis, strikes, expirations, entry timing, management, rolling, sizing, tail risk,
         calls vs puts, evidence, references. file = the book under raw/books/ (as book_list(unread=True) shows it).
         PDF, epub (turned into text) and text files; not .mobi. NotebookLM is used once (a temporary notebook,
-        nothing kept), so use the facts in this turn: book_save, then book_score."""
+        nothing kept), so use the facts in this turn: book_save, then book_score. kind: "options" (the option and
+        volatility questions) or "quant" (any other quant strategy book: signals, data, evidence, costs, risk,
+        sizing, regimes, implementation)."""
+        if kind not in bk.KINDS:
+            return f"Error: kind is one of {', '.join(bk.KINDS)}"
         try:
             from sophie_code.extensions import notebooklm as nlm
         except ImportError:
@@ -106,7 +111,7 @@ def make_book_tools(lib: Library, settings, model: str) -> list:
             ok, sid = nlm.add_file(nb, up, title=slug)
             if not ok:
                 return f"Error uploading {rel} to NotebookLM: {sid}"
-        ok, answer = ask_split(nlm, nb, sid)
+        ok, answer = ask_split(nlm, nb, sid, bk.prompt_for(kind))
         if not ok:
             return f"Error asking NotebookLM: {answer}"
         return clean(answer) + "\n\n" + bk.NEXT + "\nResearch labels (several may fit): " + \
