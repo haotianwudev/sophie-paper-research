@@ -5,7 +5,7 @@ find, fetch, read, summarize, score and backtest research papers, with the libra
 (a `wiki/` of Markdown pages plus `raw/` sources).
 
 It is a SOPHIE plugin in its own repo. SOPHIE finds it through two entry points:
-`sophie_code.plugins` (14 `paper_*` and 5 `book_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
+`sophie_code.plugins` (15 `paper_*` and 5 `book_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
 (the viewer's **Papers** and **Books** tabs). It also has a small command line, `sophie-papers`.
 
 ## Install
@@ -41,6 +41,7 @@ sophie-papers paper-fetch <link or file.pdf> <slug> <area> [--replace]  a PDF in
 sophie-papers paper-facts <slug>                 NotebookLM reads the paper once, prints its facts
 sophie-papers paper-read <slug> [--pages 1-6]    the PDF text, to check a number
 sophie-papers paper-save|paper-score|paper-verdict <args.json> [--by M]  the tool, labelled with who did it
+sophie-papers paper-organize <mapping.json> [--yes]   file PDFs in topic folders ({slug: topic}; dry run without --yes)
 sophie-papers book-list [words] [--label L] [--unread]
 sophie-papers book-facts <raw/books/...>      NotebookLM reads the book once, prints its facts
 sophie-papers book-find <raw/books/...> "<words>"  check a fact in the book: page, chapter, passage
@@ -61,7 +62,7 @@ commands: `--by` names the model that did the work, shown on the page like SOPHI
 |---|---|---|
 | a paper | a `source` page `wiki/<field>/<slug>.md` in the house template | `paper_save` (SOPHIE writes the prose) |
 | its state | flat `paper_*` frontmatter on that page (`paper_status`, `paper_score`, `paper_scores`, `paper_runs`, `paper_verdict`, …) | the tools only |
-| its PDF | `raw/papers/<folder>/<slug>.pdf` (append-only) | `paper_fetch` |
+| its PDF | `raw/papers/<topic>/<Title - Authors (Year)>.pdf`, like `raw/books/` (append-only; `paper_fetch` stages it as `raw/papers/<folder>/<slug>.pdf`) | `paper_fetch`, then `paper_save(topic=...)` or `paper_organize` |
 | index, history, backlog | `SOPHIE_HOME/papers/papers.sqlite`: `papers` (rebuilt from the pages), `events`, `scores`, `tests`, `candidates` | the tools |
 | a field's ranking | `synthesis/<field>-paper-review` (options-vol: `synthesis/option-writing-paper-review`) | code, from the index |
 | page backups | `SOPHIE_HOME/papers/history/` (before every rewrite; a tarball before an import) | the tools |
@@ -74,6 +75,13 @@ The page is the truth for a paper's current state; the database keeps what pages
 tests and the backlog. `sync()` rebuilds the index from the pages at any time.
 
 Stages: candidate → fetched → read → summarized → scored → tested → verdict (never moves back).
+
+**PDFs are filed like the books:** `raw/papers/<topic>/<Title - Authors (Year)>.pdf`, one folder per topic
+(`library.TOPICS`: put-writing, covered-calls, collars-and-hedging, variance-risk-premium, vix-and-volatility,
+skew-and-tail-risk, 0dte-and-short-dated, option-returns-and-pricing, index-documents, performance-measurement,
+factor-investing, portfolio-optimization, market-making, machine-learning; each maps to a field). `paper_save(topic=...)`
+files a newly fetched PDF there and `paper_organize` an existing one; the earlier file moves to `raw/papers/_replaced/`,
+so nothing in `raw/` is lost. The topic is the page's `paper_topic`.
 
 Every page says which model did the research: `paper_save`, `paper_score` and `paper_verdict` write the model SOPHIE runs on (`provider/model`, current after `/model`) into `paper_written_by`, `paper_scored_by` and `paper_verdict_by`, show it on the page ("Written by", "scored by", the verdict's "by"), and add it to the history event. A re-save keeps who scored; scoring again replaces it.
 

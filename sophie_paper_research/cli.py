@@ -9,6 +9,7 @@
     sophie-papers paper-fetch <link or file.pdf> <slug> <area> [--replace]   a PDF into raw/papers/ (checked)
     sophie-papers paper-facts <slug>                  NotebookLM reads the paper's PDF once, prints its facts
     sophie-papers paper-read <slug> [--pages 1-6]     the PDF's text, to check a number
+    sophie-papers paper-organize <mapping.json> [--yes]   file PDFs as raw/papers/<topic>/<Title - Authors (Year)>.pdf
     sophie-papers paper-save|paper-score|paper-verdict <args.json> --by provider/model
                                                       the tool with these arguments, labelled with who did it
     sophie-papers book-list [words] [--label L] [--unread]
@@ -92,6 +93,9 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("slug")
     pr.add_argument("--pages", default="")
     pr.add_argument("--max-chars", type=int, default=30000)
+    po = sub.add_parser("paper-organize", help="file PDFs in topic folders: a JSON {slug: topic} (dry run without --yes)")
+    po.add_argument("mapping")
+    po.add_argument("--yes", action="store_true")
     for name in ("paper-save", "paper-score", "paper-verdict"):
         b = sub.add_parser(name)
         b.add_argument("args", help="a JSON file with the tool's arguments")
@@ -109,6 +113,22 @@ def main(argv: list[str] | None = None) -> int:
             out = tools["paper_fetch"].invoke({"url": a.url, "slug": a.slug, "area": a.area, "replace": a.replace})
         elif a.cmd == "paper-facts":
             out = tools["paper_facts"].invoke({"slug": a.slug})
+        elif a.cmd == "paper-organize":
+            from sophie_paper_research.library import TOPICS, pdf_name
+
+            mapping = json.loads(Path(a.mapping).read_text(encoding="utf-8"))
+            lines = []
+            for slug, topic in mapping.items():
+                p = lib.get(slug)
+                if p is None or not p.path:
+                    lines.append(f"{slug}: no page")
+                elif topic not in TOPICS:
+                    lines.append(f"{slug}: unknown topic {topic}")
+                elif not a.yes:
+                    lines.append(f"{slug}: {p.pdf or 'no PDF'} -> raw/papers/{topic}/{pdf_name(p.title, p.authors, p.year)}")
+                else:
+                    lines.append(tools["paper_organize"].invoke({"slug": slug, "topic": topic}))
+            out = "\n".join(lines) + ("" if a.yes else "\n(dry run: add --yes to file them)")
         elif a.cmd == "paper-read":
             out = tools["paper_read"].invoke({"slug": a.slug, "pages": a.pages, "max_chars": a.max_chars})
         else:

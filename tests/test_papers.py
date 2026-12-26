@@ -422,3 +422,54 @@ def test_cli_paper_commands_local_pdf_and_by(wiki, tmp_path, capsys, monkeypatch
     assert main(base + ["paper-score", str(args), "--by", "anthropic/claude-opus-5-5"]) == 0
     p = Library(WikiStore(root), home).get("bates-2008-market-for-crash-risk")
     assert p.scored_by == "anthropic/claude-opus-5-5" and p.score == 80
+
+
+def test_pdfs_filed_in_topic_folders_like_books(wiki, tmp_path, capsys, monkeypatch):
+    """Like raw/books/: a PDF is filed as raw/papers/<topic>/<Title - Authors (Year)>.pdf; the old file is kept in
+    _replaced/ (raw/ is append-only), the page points at the new one, and the old one is not listed as a paper."""
+    from sophie_paper_research import pdfcheck
+    from sophie_paper_research.cli import main
+    from sophie_paper_research.library import pdf_name
+
+    assert pdf_name("Option Writing: Using VIX to Improve Returns", "Burton G. Malkiel, Alex Rinaudo, Atanu Saha",
+                    "2018") == "Option Writing - Using VIX to Improve Returns - Malkiel et al (2018).pdf"
+    assert pdf_name("Return and Risk", "Robert E. Whaley", "2002") == "Return and Risk - Whaley (2002).pdf"
+    assert pdf_name("PUT factsheet", "Cboe Global Indices", "2026") == "PUT factsheet - Cboe Global Indices (2026).pdf"
+    root, home = wiki
+    lib = Library(WikiStore(root), home)
+    t = tools_for(lib, home)
+    slug = "bates-2008-market-for-crash-risk"
+    assert "Error: topic is one of" in t["paper_organize"].invoke({"slug": slug, "topic": "nonsense"})
+    out = t["paper_organize"].invoke({"slug": slug, "topic": "skew-and-tail-risk"})
+    want = "raw/papers/skew-and-tail-risk/The Market for Crash Risk - Bates (2008).pdf"
+    p = lib.get(slug)
+    assert want in out and p.pdf == want and p.topic == "skew-and-tail-risk" and (root / want).is_file()
+    assert (root / "raw/papers/_replaced/bates-2008-market-for-crash-risk.pdf").is_file()
+    assert not (root / "raw/papers/option-writing/bates-2008-market-for-crash-risk.pdf").exists()
+    page = (root / "wiki/options-vol/bates-2008-market-for-crash-risk.md").read_text(encoding="utf-8")
+    meta, body = parse_frontmatter(page)
+    assert meta["paper_pdf"] == want and meta["paper_topic"] == "skew-and-tail-risk" and want in meta["sources"]
+    assert not any(q.pdf.startswith("raw/papers/_replaced") for q in lib.papers())
+    assert "already filed" in t["paper_organize"].invoke({"slug": slug, "topic": "skew-and-tail-risk"})
+
+    # CLI: dry run by default, then --yes
+    mapping = tmp_path / "topics.json"
+    mapping.write_text(json.dumps({slug: "option-returns-and-pricing"}), encoding="utf-8")
+    base = ["--wiki", str(root), "--home", str(home)]
+    assert main(base + ["paper-organize", str(mapping)]) == 0
+    assert "dry run" in capsys.readouterr().out and lib.get(slug).topic == "skew-and-tail-risk"
+    assert main(base + ["paper-organize", str(mapping), "--yes"]) == 0
+    assert lib.get(slug).pdf == "raw/papers/option-returns-and-pricing/The Market for Crash Risk - Bates (2008).pdf"
+
+    # paper_save(topic=...) files a freshly fetched PDF
+    monkeypatch.setattr(pdfcheck, "first_pages", lambda path, pages=2: "Event-Day Options. Jonathan H. Wright. " + "x " * 60)
+    src = tmp_path / "w.pdf"
+    src.write_bytes(b"%PDF-1.4 w")
+    assert "saved" in t["paper_fetch"].invoke({"url": str(src), "slug": "wright-2020-event-day-options", "area": "options-vol"})
+    out = t["paper_save"].invoke({"slug": "wright-2020-event-day-options", "area": "options-vol", "title": "Event-Day Options",
+                                  "authors": "Jonathan H. Wright", "year": "2020", "summary": "s", "overview": "o",
+                                  "claim": "c", "method": "m", "results": "r", "trading": "t",
+                                  "topic": "skew-and-tail-risk"})
+    assert "PDF filed as raw/papers/skew-and-tail-risk/Event-Day Options - Wright (2020).pdf" in out
+    assert "- **PDF:** `raw/papers/skew-and-tail-risk/Event-Day Options - Wright (2020).pdf`" in (
+        root / "wiki/options-vol/wright-2020-event-day-options.md").read_text(encoding="utf-8")

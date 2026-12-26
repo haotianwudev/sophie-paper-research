@@ -25,6 +25,24 @@ from pathlib import Path
 STAGES = ("candidate", "fetched", "read", "summarized", "scored", "tested", "verdict")
 # Where a field's PDFs go under raw/papers/ (the option-writing set predates the per-field layout).
 PDF_FOLDERS = {"options-vol": "option-writing", "factor-investing": "portfolio-optimization"}
+# Topic folders under raw/papers/, like raw/books/'s sections: a paper's PDF is filed as
+# raw/papers/<topic>/<Title - Authors (Year)>.pdf (paper_save(topic=...), paper_organize). topic -> its field.
+TOPICS = {
+    "put-writing": "options-vol",            # selling index puts, PUT-style strategies, sizing them
+    "covered-calls": "options-vol",          # buy-writes, overwriting, BXM-style strategies
+    "collars-and-hedging": "options-vol",    # collars, protective puts, tail hedges
+    "variance-risk-premium": "options-vol",  # VRP measurement and theory, implied vs realized volatility
+    "vix-and-volatility": "options-vol",     # VIX, VIX futures, volatility indices and forecasting
+    "skew-and-tail-risk": "options-vol",     # skew, SKEW, crash and jump risk, event risk
+    "0dte-and-short-dated": "options-vol",   # 0DTE and weekly options, dealer gamma
+    "option-returns-and-pricing": "options-vol",  # expected option returns, pricing models, demand
+    "index-documents": "options-vol",        # Cboe methodologies, factsheets, white papers
+    "performance-measurement": "options-vol",  # Sharpe alternatives for skewed returns
+    "factor-investing": "factor-investing",
+    "portfolio-optimization": "factor-investing",
+    "market-making": "market-making",
+    "machine-learning": "ai-ml",
+}
 # The ranking page for a field (one table, written by code from the index).
 REVIEW_PAGES = {"options-vol": "synthesis/option-writing-paper-review"}
 PAPER_LABEL = "Research Paper"
@@ -52,6 +70,24 @@ def later(a: str, b: str) -> str:
 
 def pdf_folder(area: str) -> str:
     return PDF_FOLDERS.get(area, area)
+
+
+def pdf_name(title: str, authors: str = "", year: str = "") -> str:
+    """'Title - Authors (Year).pdf' as raw/books/ names its files: one or two surnames, or 'First et al'; a
+    corporate author (Cboe, S&P, Neuberger Berman) as written. Characters Windows refuses are dropped."""
+    t = re.sub(r'\s*:\s*', ' - ', title.strip())
+    t = re.sub(r'[\\/*?"<>|]', '', t)
+    t = re.sub(r"\s+", " ", t).strip(" .-")[:120].rstrip(" .-")
+    names = [n.strip() for n in re.split(r",|;|&|\band\b", authors or "") if n.strip()]
+    corporate = len(names) <= 1 and bool(re.search(r"\b(Cboe|CBOE|Inc|LLC|Associates|Indices|Group|Exchange|"
+                                                     r"Options Industry|S&P|Neuberger|AQR|Global|Council)\b", authors or ""))
+    if corporate:
+        who = re.sub(r'[\\/*?"<>|]', '', (authors or "").strip())
+    else:
+        sur = [re.sub(r"\(.*?\)", "", n).split()[-1] for n in names if re.sub(r"\(.*?\)", "", n).split()]
+        who = ", ".join(sur) if len(sur) <= 2 else f"{sur[0]} et al"
+    tail = " - ".join(x for x in (who,) if x) + (f" ({year})" if str(year).strip() else "")
+    return f"{t} - {tail}.pdf" if tail.strip() else f"{t}.pdf"
 
 
 def review_page(area: str) -> str:
@@ -84,11 +120,12 @@ class Paper:
     written_by: str = ""          # provider/model that wrote the page (paper_save)
     scored_by: str = ""           # ... that scored it (paper_score)
     verdict_by: str = ""          # ... that gave the verdict (paper_verdict)
+    topic: str = ""               # its folder under raw/papers/ (TOPICS)
 
     def row(self) -> dict:
         return {k: getattr(self, k) for k in ("slug", "path", "title", "area", "status", "authors", "year", "venue",
                                              "link", "doi", "pdf", "score", "relevance", "claim", "note", "verdict",
-                                             "holds", "summary", "updated", "written_by", "scored_by", "verdict_by")} | {
+                                             "holds", "summary", "updated", "written_by", "scored_by", "verdict_by", "topic")} | {
             "scores": self.scores, "runs": self.runs}
 
 
@@ -144,7 +181,7 @@ def from_page(page, root: Path) -> Paper:
         runs=[str(r) for r in (m.get("paper_runs") or []) if str(r).strip()] if isinstance(m.get("paper_runs"), list) else [],
         verdict=str(m.get("paper_verdict") or ""), holds=str(m.get("paper_holds") or ""),
         written_by=str(m.get("paper_written_by") or ""), scored_by=str(m.get("paper_scored_by") or ""),
-        verdict_by=str(m.get("paper_verdict_by") or ""),
+        verdict_by=str(m.get("paper_verdict_by") or ""), topic=str(m.get("paper_topic") or ""),
         summary=page.summary, updated=str(m.get("date") or ""))
 
 
@@ -281,7 +318,8 @@ class Library:
             if rel in have or slugify(pdf.stem) in have:
                 continue
             folder = pdf.parent.relative_to(raw).as_posix()
-            area = next((a for a, f in PDF_FOLDERS.items() if f == folder), folder if folder != "." else "")
+            area = TOPICS.get(folder) or next((a for a, f in PDF_FOLDERS.items() if f == folder),
+                                              folder if folder != "." else "")
             found.append(Paper(slug=slugify(pdf.stem), path=None, title=pdf.stem, area=area or "unsorted",
                                status="fetched", pdf=rel))
         return found
@@ -294,6 +332,9 @@ class Library:
     def get(self, slug_or_path: str) -> Paper | None:
         want = slug_or_path.strip().removesuffix(".md").rsplit("/", 1)[-1]
         return next((p for p in self.papers() if p.slug == want), None)
+
+    def organized_pdf(self, topic: str, title: str, authors: str = "", year: str = "") -> Path:
+        return self.root / "raw" / "papers" / topic / pdf_name(title, authors, year)
 
     def page_path(self, area: str, slug: str) -> str:
         return f"{area}/{slug}"

@@ -18,7 +18,7 @@ from sophie_paper_research.library import STAGES, Library, Paper, later, slugify
 from sophie_paper_research.migrate import migrate, write_review
 
 # The tools that write to the user's wiki or raw/ (ask/plan modes confirm them).
-ASK_BEFORE = ["paper_fetch", "paper_save", "papers_import", "paper_facts"]
+ASK_BEFORE = ["paper_fetch", "paper_save", "papers_import", "paper_facts", "paper_organize"]
 
 
 def candidates_dir(home: Path) -> Path:
@@ -32,7 +32,7 @@ def fields(p: Paper) -> dict:
          "paper_relevance": p.relevance, "paper_note": p.note, "paper_verdict": p.verdict, "paper_holds": p.holds,
          "paper_score": p.score, "paper_scores": scoring.as_list(p.scores) if p.scores else None,
          "paper_runs": p.runs or None, "paper_written_by": p.written_by, "paper_scored_by": p.scored_by,
-         "paper_verdict_by": p.verdict_by}
+         "paper_verdict_by": p.verdict_by, "paper_topic": p.topic}
     return {k: (v if v not in ("", [], None) else None) for k, v in f.items()}
 
 
@@ -130,8 +130,51 @@ def make_tools(lib: Library, settings, by: str = "") -> list:
         store.write_page(path=p.path, title=page.title, body=body,
                          page_type=page.page_type or "source", summary=str(page.raw_frontmatter.get("summary") or ""),
                          labels=labels, topics=page.topics or None, related=page.related or None,
-                         sources=page.sources or ([p.pdf] if p.pdf else None), extra=fields(p),
+                         sources=([p.pdf] + [s for s in page.sources if not s.startswith("raw/papers/")]) if p.pdf
+                         else (page.sources or None), extra=fields(p),
                          log_note=note or f"Updated paper {p.path}")
+
+    def file_pdf(p: Paper, topic: str) -> str:
+        """Copy the paper's PDF to raw/papers/<topic>/<Title - Authors (Year)>.pdf and point p at it; the old file
+        moves to raw/papers/_replaced/ (kept, never deleted) unless another page uses it. Returns a note, or
+        'Error: ...'."""
+        import shutil
+        from datetime import datetime
+
+        from sophie_paper_research.library import TOPICS
+
+        topic = topic.strip()
+        if topic not in TOPICS:
+            return f"Error: topic is one of: {', '.join(TOPICS)}"
+        if not p.pdf or not (lib.root / p.pdf).is_file():
+            p.topic = topic
+            return "no PDF yet: the topic is kept for when it comes"
+        dest = lib.organized_pdf(topic, p.title, p.authors, p.year)
+        rel = dest.relative_to(lib.root).as_posix()
+        if rel == p.pdf:
+            p.topic = topic
+            return f"already filed as {rel}"
+        src = lib.root / p.pdf
+        n = 2
+        while dest.exists() and dest.read_bytes() != src.read_bytes():
+            dest = dest.with_name(f"{dest.stem.rsplit(' (copy ', 1)[0]} (copy {n}).pdf")
+            n += 1
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if not dest.exists():
+            shutil.copy2(src, dest)
+        old, rel = p.pdf, dest.relative_to(lib.root).as_posix()
+        others = [q for q in lib.papers() if q.pdf == old and q.slug != p.slug and q.path]
+        moved = ""
+        if not others and old.startswith("raw/papers/"):
+            keep = lib.root / "raw" / "papers" / "_replaced" / src.name
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            if keep.exists():
+                keep = keep.with_name(f"{src.stem}-{datetime.now():%Y%m%d-%H%M%S}.pdf")
+            shutil.move(str(src), str(keep))
+            moved = f"; the old file is kept in {keep.relative_to(lib.root).as_posix()}"
+        p.pdf, p.topic = rel, topic
+        lib.index.event(p.slug, "organized", f"{old} -> {rel}")
+        return f"filed as {rel}{moved}"
 
     def runs_of(p: Paper) -> tuple[list[dict], dict]:
         tests = lib.index.tests(p.slug)
@@ -243,6 +286,28 @@ def make_tools(lib: Library, settings, by: str = "") -> list:
                 + (f". Note: {c.note}" if c.note else "") + f". Next: paper_facts('{slug}').")
 
     @tool
+    def paper_organize(slug: str, topic: str) -> str:
+        """File a paper's PDF in its topic folder, like raw/books/: raw/papers/<topic>/<Title - Authors (Year)>.pdf
+        (topic from library.TOPICS), and point its page at it. The old file moves to raw/papers/_replaced/
+        (kept). For a paper that already has a page; paper_save(topic=...) does the same when writing one."""
+        import re
+
+        p = get(slug)
+        if p is None or not p.path:
+            return f"no page for {slug} (paper_save it with topic=...)"
+        before = p.pdf
+        note = file_pdf(p, topic)
+        if note.startswith("Error"):
+            return note
+        page = store.get_page(p.path)
+        body = page.body
+        if before != p.pdf:
+            body = re.sub(r"^- \*\*PDF:\*\* .*$", f"- **PDF:** `{p.pdf}`", body, count=1, flags=re.M)
+        rewrite(p, body, note=f"Filed the PDF of {p.path} under {p.topic}")
+        lib.sync()
+        return f"{p.slug}: {note}"
+
+    @tool
     def paper_read(slug: str, pages: str = "", max_chars: int = 30000) -> str:
         """Read a paper's PDF (from raw/) in page ranges, e.g. pages="1-6", then "7-14". With no pages it
         reads from the start up to max_chars and says how many pages there are. Read the paper before
@@ -264,7 +329,7 @@ def make_tools(lib: Library, settings, by: str = "") -> list:
     def paper_save(slug: str, area: str, title: str, summary: str, overview: str, claim: str, method: str,
                    results: str, trading: str, authors: str = "", year: str = "", venue: str = "", link: str = "",
                    doi: str = "", citations: list[dict] | None = None, related: list[str] | None = None,
-                   topics: list[str] | None = None, pdf: str = "") -> str:
+                   topics: list[str] | None = None, pdf: str = "", topic: str = "") -> str:
         """Write (or regenerate) a paper's page in the house template, after reading the paper.
         summary: one sentence. overview: 2-5 plain lines. claim: the testable claim, one paragraph a backtest
         could check. method: data, sample period, method. results: the key numbers, exactly as the paper
@@ -274,7 +339,9 @@ def make_tools(lib: Library, settings, by: str = "") -> list:
         and review table are kept and written by code. Regenerating an old page: read it first
         (wiki_read) and keep every fact and number it has that the paper supports. pdf: a PDF already in
         raw/ under another name (as papers_status / paper_list show it, e.g. "raw/papers/Some Title (2018).pdf")
-        to attach to this page; raw/ files are never renamed."""
+        to attach to this page. topic: the paper's folder under raw/papers/ (library.TOPICS, e.g. put-writing,
+        covered-calls, variance-risk-premium): its PDF is filed there as 'Title - Authors (Year).pdf', like
+        raw/books/, and the staging copy moves to raw/papers/_replaced/."""
         slug = slugify(slug)
         old = get(slug)
         raw_pdf = pdf.strip().replace("\\", "/").lstrip("/")
@@ -293,6 +360,14 @@ def make_tools(lib: Library, settings, by: str = "") -> list:
         p.venue, p.link, p.doi = venue or p.venue, link or p.link, doi or p.doi
         p.status = later(p.status if old else "fetched", "summarized")
         p.written_by = model
+        filed = ""
+        if (topic or p.topic) and p.pdf:
+            filed = file_pdf(p, topic or p.topic)
+            if filed.startswith("Error"):
+                return filed
+            pdf = p.pdf
+        elif topic:
+            p.topic = topic.strip()
         pages_now = store.load_pages()
         keep = [r.strip().removesuffix(".md") for r in (related or []) if r.strip().removesuffix(".md") in pages_now]
         dropped = [r for r in (related or []) if r.strip().removesuffix(".md") not in pages_now]
@@ -318,6 +393,7 @@ def make_tools(lib: Library, settings, by: str = "") -> list:
         lint = store.lint()
         broken = [b for b in lint["broken_links"] if b.startswith(path)]
         return (f"saved {path} (stage {p.status}); {added} citations added to the backlog; review page updated."
+                + (f" PDF {filed}." if filed else "")
                 + (f" Not linked (no such page): {', '.join(dropped)}." if dropped else "")
                 + (f" Broken links: {broken}" if broken else "")
                 + (" Next: paper_score." if p.score is None else ""))
@@ -500,5 +576,5 @@ def make_tools(lib: Library, settings, by: str = "") -> list:
         rep = migrate(lib, candidates_dir(settings.home), dry_run=dry_run)
         return json.dumps(rep, indent=1)
 
-    return [papers_status, paper_list, paper_find, paper_fetch, paper_read, paper_facts, paper_save, paper_score, paper_ideas,
+    return [papers_status, paper_list, paper_find, paper_fetch, paper_organize, paper_read, paper_facts, paper_save, paper_score, paper_ideas,
             paper_test, paper_verdict, paper_candidates, paper_candidate, papers_import]

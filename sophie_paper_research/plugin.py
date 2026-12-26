@@ -19,6 +19,10 @@ Stages: {stages}.
 **Where are we / what next:** `papers_status` (counts, next steps, backlog, recent activity); `paper_list`.
 **Add a paper:** `paper_find` (library, backlog, Semantic Scholar + arXiv) → `paper_fetch` the PDF →
 `paper_facts` (or `paper_read` it in page ranges) → `paper_save` → `paper_score`.
+**Topic folder:** give `paper_save` a `topic` (put-writing, covered-calls, collars-and-hedging, variance-risk-premium,
+vix-and-volatility, skew-and-tail-risk, 0dte-and-short-dated, option-returns-and-pricing, index-documents,
+performance-measurement, factor-investing, portfolio-optimization, market-making, machine-learning): the PDF is filed
+as raw/papers/<topic>/<Title - Authors (Year)>.pdf, like raw/books/. `paper_organize` does it for an existing page.
 **Regenerate an old page:** `wiki_read` the old page, `paper_read` the PDF, then `paper_save` in the template;
 keep every fact and number of the old page that the paper supports, drop padding and repetition.
 **Facts first:** `paper_facts` has NotebookLM read the whole PDF and return its facts, each cited (claim and
