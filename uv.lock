@@ -3326,8 +3326,8 @@ wheels = [
 
 [[package]]
 name = "sophie-code"
-version = "0.28.12"
-source = { git = "https://github.com/haotianwudev/sophie-code#82b6e601a9a15931dcc131e0d6a0c81bdad5df3d" }
+version = "0.29.1"
+source = { git = "https://github.com/haotianwudev/sophie-code#b9291d3a7ed1e3dbeb9b2a8db7af1714559e5b6c" }
 dependencies = [
     { name = "deepagents" },
     { name = "httpx" },
