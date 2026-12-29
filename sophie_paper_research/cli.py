@@ -17,6 +17,12 @@
     sophie-papers book-find <raw/books/...> "<words>"  check a fact: page, chapter and passage
     sophie-papers book-save <args.json> [--by M]      write a book page (the book_save arguments as JSON)
     sophie-papers book-score <args.json> [--by M]     score it (the book_score arguments as JSON)
+    sophie-papers repo-list [words] [--category C] [--status S]
+    sophie-papers repo-save <args.json> [--by M]      write a GitHub repo page (the repo_save arguments as JSON)
+    sophie-papers repo-score <args.json> [--by M]     score it (the repo_score arguments as JSON)
+    sophie-papers media-list [words] [--type T] [--status S]
+    sophie-papers media-save <args.json> [--by M]     write a quant media page (the media_save arguments as JSON)
+    sophie-papers media-score <args.json> [--by M]    score it (the media_score arguments as JSON)
 
 The wiki is SOPHIE_WIKI_DIR (or --wiki), the data folder SOPHIE_HOME (or --home), as in SOPHIE's .env.
 Reading, scoring and writing papers is SOPHIE's job: ask her ("/papers", "score the unscored papers"). The book-*
@@ -80,6 +86,22 @@ def main(argv: list[str] | None = None) -> int:
     bn.add_argument("words")
     bn.add_argument("--limit", type=int, default=8)
     for name in ("book-save", "book-score"):
+        b = sub.add_parser(name)
+        b.add_argument("args", help="a JSON file with the tool's arguments")
+        b.add_argument("--by", default="", help="provider/model that wrote or scored it")
+    rl = sub.add_parser("repo-list")
+    rl.add_argument("words", nargs="*")
+    rl.add_argument("--category", default="")
+    rl.add_argument("--status", default="")
+    for name in ("repo-save", "repo-score"):
+        b = sub.add_parser(name)
+        b.add_argument("args", help="a JSON file with the tool's arguments")
+        b.add_argument("--by", default="", help="provider/model that wrote or scored it")
+    ml = sub.add_parser("media-list")
+    ml.add_argument("words", nargs="*")
+    ml.add_argument("--type", default="", dest="media_type")
+    ml.add_argument("--status", default="")
+    for name in ("media-save", "media-score"):
         b = sub.add_parser(name)
         b.add_argument("args", help="a JSON file with the tool's arguments")
         b.add_argument("--by", default="", help="provider/model that wrote or scored it")
@@ -150,6 +172,30 @@ def main(argv: list[str] | None = None) -> int:
         else:
             args = json.loads(Path(a.args).read_text(encoding="utf-8"))
             out = books[a.cmd.replace("-", "_")].invoke(args)
+        print(out)
+        return 1 if out.startswith("Error") else 0
+    if a.cmd.startswith("repo-"):
+        from sophie_paper_research.repo_tools import make_repo_tools
+        from sophie_paper_research.tools import model_name
+
+        rtools = {t.name: t for t in make_repo_tools(lib, settings, getattr(a, "by", "") or model_name(settings))}
+        if a.cmd == "repo-list":
+            out = rtools["repo_list"].invoke({"query": " ".join(a.words), "category": a.category, "status": a.status})
+        else:
+            args = json.loads(Path(a.args).read_text(encoding="utf-8"))
+            out = rtools[a.cmd.replace("-", "_")].invoke(args)
+        print(out)
+        return 1 if out.startswith("Error") else 0
+    if a.cmd.startswith("media-"):
+        from sophie_paper_research.media_tools import make_media_tools
+        from sophie_paper_research.tools import model_name
+
+        mtools = {t.name: t for t in make_media_tools(lib, settings, getattr(a, "by", "") or model_name(settings))}
+        if a.cmd == "media-list":
+            out = mtools["media_list"].invoke({"query": " ".join(a.words), "media_type": a.media_type, "status": a.status})
+        else:
+            args = json.loads(Path(a.args).read_text(encoding="utf-8"))
+            out = mtools[a.cmd.replace("-", "_")].invoke(args)
         print(out)
         return 1 if out.startswith("Error") else 0
     if a.cmd == "status":

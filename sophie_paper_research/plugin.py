@@ -6,6 +6,10 @@ from sophie_paper_research import score as scoring
 from sophie_paper_research.library import STAGES, Library
 from sophie_paper_research.book_tools import ASK_BEFORE as BOOK_ASK_BEFORE
 from sophie_paper_research.book_tools import make_book_tools
+from sophie_paper_research.repo_tools import ASK_BEFORE as REPO_ASK_BEFORE
+from sophie_paper_research.repo_tools import make_repo_tools
+from sophie_paper_research.media_tools import ASK_BEFORE as MEDIA_ASK_BEFORE
+from sophie_paper_research.media_tools import make_media_tools
 from sophie_paper_research.tools import ASK_BEFORE, board, card, make_tools, model_name
 
 PROMPT = """## Paper research (the paper_* tools)
@@ -46,6 +50,19 @@ parameters with their numbers, the evidence behind them, and the references (pap
 carries several research labels. `book_list(unread=True)` → `book_facts(file)` (NotebookLM, once) →
 `book_save` → `book_score` (the paper rubric; replicable = its rules are testable with our data). The ranking is
 `synthesis/option-writing-book-review`, written by code.
+
+## GitHub repos (the repo_* tools)
+Open-source GitHub repositories referenced in our notes get a `source` page too (label "GitHub Repo", `repo_*`
+fields written only by these tools), with a category (`framework`, `data-source`, `risk-model`, `agent-skills`,
+`reference-code`, `infrastructure`) and status (`in-use`, `tried`, `screened`, `open`, `reference`, `rejected`).
+`repo_list` → `repo_save` → `repo_score` (the paper rubric; replicable = easy to install, run and integrate with
+SOPHIE's data/engines). The ranking is `synthesis/github-repos-review`, written by code.
+
+## Quant media (the media_* tools)
+Websites, blogs, YouTube channels, Bilibili tracks, podcasts, and newsletters worth tracking get a `source` page
+too (label "Media", `media_*` fields written only by these tools), with a type (`website`, `youtube`, `bilibili`,
+`podcast`, `newsletter`) and status (`active`, `recommended`, `occasional`, `archived`, `rejected`).
+`media_list` → `media_save` → `media_score`. The ranking is `synthesis/quant-media-review`, written by code.
 """
 
 
@@ -95,7 +112,12 @@ def load(ctx):
     # wiki_write_page refuses paper pages and names the tool that owns them
     wiki.OWNED_PAGES["paper_"] = "paper_save (and paper_score / paper_verdict for the code-written sections)"
     wiki.OWNED_PAGES["book_"] = "book_save (and book_score for the Score section)"
+    wiki.OWNED_PAGES["repo_"] = "repo_save (and repo_score for the Score section)"
+    wiki.OWNED_PAGES["media_"] = "media_save (and media_score for the Score section)"
     lib = Library(WikiStore(root), ctx.settings.home)
-    tools = make_tools(lib, ctx.settings) + make_book_tools(lib, ctx.settings, model_name(ctx.settings))
-    return plugins.Plugin(name="papers", tools=tools, ask_before=list(ASK_BEFORE) + BOOK_ASK_BEFORE,
+    model = model_name(ctx.settings)
+    tools = (make_tools(lib, ctx.settings) + make_book_tools(lib, ctx.settings, model)
+             + make_repo_tools(lib, ctx.settings, model) + make_media_tools(lib, ctx.settings, model))
+    return plugins.Plugin(name="papers", tools=tools,
+                          ask_before=list(ASK_BEFORE) + BOOK_ASK_BEFORE + REPO_ASK_BEFORE + MEDIA_ASK_BEFORE,
                           prompt=prompt(), commands=[_command(lib)])

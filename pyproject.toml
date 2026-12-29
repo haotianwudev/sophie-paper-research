@@ -26,6 +26,8 @@ papers = "sophie_paper_research.plugin:load"
 [project.entry-points."sophie_code.viewer_tabs"]
 papers = "sophie_paper_research.viewer:tab"
 books = "sophie_paper_research.books_viewer:tab"
+repos = "sophie_paper_research.repos_viewer:tab"
+media = "sophie_paper_research.media_viewer:tab"
 
 [dependency-groups]
 # Develop and test on its own: SOPHIE from GitHub (docs: PDF reading; quant: paper_test's runner).
