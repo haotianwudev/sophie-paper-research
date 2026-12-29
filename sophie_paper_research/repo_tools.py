@@ -7,7 +7,7 @@ from langchain_core.tools import tool
 
 from sophie_paper_research import repos as rp
 from sophie_paper_research import score as scoring
-from sophie_paper_research.library import Library, slugify
+from sophie_paper_research.library import Library, check_url, slugify
 
 ASK_BEFORE = ["repo_save"]
 
@@ -93,27 +93,30 @@ def make_repo_tools(lib: Library, settings, model: str) -> list:
         """Write (or rewrite) a GitHub repository's page. slug: <owner>-<repo> or short name.
         category: framework | data-source | risk-model | agent-skills | reference-code | infrastructure.
         status: in-use | tried | screened | open | reference | rejected.
+        On a rewrite, stars, license, sources and related left out stay as they are (related=[] clears the links).
         The score is kept and written by repo_score."""
         slug = slugify(slug)
         if err := rp.check_category(category):
             return f"Error: {err}"
-        if err := rp.check_status(status):
+        if err := rp.check_status(status) or check_url(url):
             return f"Error: {err}"
         old = repos.get(slug)
         path = old.path if old else f"{area.strip()}/{slug}"
         if old:
             lib.backup(path)
+        elif err := lib.taken(path):
+            return f"Error: {err}"
         r = old or rp.Repo(slug=slug, path=path, title=title, area=area.strip())
         r.title, r.url, r.category, r.status = title, url.strip(), category, status
         r.stars, r.license = str(stars or r.stars), license or r.license
         r.summary, r.written_by = summary, model
         pages_now = store.load_pages()
+        page = store.get_page(path) if old else None
         review = rp.REVIEW_PAGE
-        rel_paths = [x.strip().removesuffix(".md") for x in (related or [])]
+        rel_paths = [x.strip().removesuffix(".md") for x in ((page.related if page else []) if related is None else related)]
         keep = [x for x in rel_paths if x in pages_now]
         dropped = [x for x in rel_paths if x not in pages_now]
         links = list(dict.fromkeys(keep + ([review] if review in pages_now else [])))
-        page = store.get_page(path) if old else None
         from sophie_paper_research import pages as tpl
 
         score_text = tpl.section(page.body, "Score") if page else "Not scored yet."
@@ -139,7 +142,7 @@ def make_repo_tools(lib: Library, settings, model: str) -> list:
             labels=[rp.REPO_LABEL] + ([f"Relevance: {r.relevance}"] if r.relevance else []),
             topics=[category, status, "github"],
             related=links,
-            sources=sources or ([url.strip()] if url.strip() else None),
+            sources=sources or (page.sources if page else None) or ([url.strip()] if url.strip() else None),
             extra=rp.fields(r),
             log_action="update" if old else "ingest",
             log_note=f"GitHub repo page {path} by {model}",

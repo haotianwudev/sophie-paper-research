@@ -159,6 +159,8 @@ def make_book_tools(lib: Library, settings, model: str) -> list:
         path = old.path if old else f"{area.strip()}/{slug}"
         if old:
             lib.backup(path)
+        elif err := lib.taken(path):
+            return f"Error: {err}"
         b = old or bk.Book(slug=slug, path=path, title=title, area=area.strip())
         b.title, b.file, b.labels, b.coverage = title, rel, list(dict.fromkeys(labels)), coverage
         b.authors, b.year, b.written_by = authors or b.authors, str(year or b.year), model

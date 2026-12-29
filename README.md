@@ -5,8 +5,8 @@ find, fetch, read, summarize, score and backtest research papers, with the libra
 (a `wiki/` of Markdown pages plus `raw/` sources).
 
 It is a SOPHIE plugin in its own repo. SOPHIE finds it through two entry points:
-`sophie_code.plugins` (15 `paper_*` and 5 `book_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
-(the viewer's **Papers** and **Books** tabs). It also has a small command line, `sophie-papers`.
+`sophie_code.plugins` (15 `paper_*`, 5 `book_*`, 3 `repo_*` and 3 `media_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
+(the viewer's **Papers**, **Books**, **Repos** and **Media** tabs). It also has a small command line, `sophie-papers`.
 
 ## Install
 
@@ -90,6 +90,14 @@ Every page says which model did the research: `paper_save`, `paper_score` and `p
 Books: `book_list`, `book_facts`*, `book_find`, `book_save`*, `book_score` (see Books). Papers: `papers_status`, `paper_list`, `paper_find` (library + backlog + Semantic Scholar + arXiv), `paper_fetch`*,
 `paper_read`, `paper_facts`*, `paper_save`*, `paper_score`, `paper_ideas`, `paper_test`, `paper_verdict`,
 `paper_candidates`, `paper_candidate`, `papers_import`*.
+
+## Repos and media
+
+Open-source repositories (`repo_list`, `repo_save`*, `repo_score`) and quant websites, channels, podcasts and newsletters
+(`media_list`, `media_save`*, `media_score`) get a scored page like the books, in flat `repo_*` / `media_*` frontmatter.
+The rankings, `synthesis/github-repos-review` and `synthesis/quant-media-review`, are written by code. From another
+agent: `sophie-papers repo-list|repo-save|repo-score` and `media-list|media-save|media-score`.
+A save never replaces a page of another kind, and a rewrite keeps the links, sources and address it leaves out.
 
 ## Books
 

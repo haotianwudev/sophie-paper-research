@@ -59,6 +59,12 @@ def slugify(text: str, limit: int = 80) -> str:
     return s[:limit].rstrip("-")
 
 
+def check_url(url: str) -> str | None:
+    """The viewer makes a page's URL a link, so only web addresses are stored."""
+    ok = not url.strip() or re.match(r"https?://[^\s/]", url.strip(), re.I)
+    return None if ok else f"url must start with http:// or https://, not '{url.strip()[:60]}'"
+
+
 def stage_index(status: str) -> int:
     return STAGES.index(status) if status in STAGES else 0
 
@@ -341,6 +347,11 @@ class Library:
 
     def pdf_target(self, area: str, slug: str) -> Path:
         return self.root / "raw" / "papers" / pdf_folder(area) / f"{slug}.pdf"
+
+    def taken(self, path: str) -> str | None:
+        """Why a new book, repo or media page cannot go at `path`: another page is there, and saving would replace it."""
+        page = self.store.get_page(path)
+        return f"{path} is already another page ('{page.title}'); choose another slug" if page else None
 
     def backup(self, path: str) -> Path | None:
         """A copy of a page before SOPHIE rewrites it (the wiki has no version control of its own)."""
