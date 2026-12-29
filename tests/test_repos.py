@@ -83,3 +83,27 @@ def test_repo_validation_errors(tmp_path):
         "what_it_does": "w", "evidence": "e", "limits": "l",
     })
     assert bad_st.startswith("Error:")
+
+
+def test_repos_and_media_are_a_plugin_of_their_own(tmp_path):
+    from types import SimpleNamespace
+
+    from sophie_code.extensions import plugins, wiki as wiki_mod
+    from sophie_paper_research import plugin
+
+    if plugins.PLUGIN_API < 4:
+        pytest.skip("needs SOPHIE's plugin kit 4")
+    root = tmp_path / "wiki-root"
+    (root / "wiki").mkdir(parents=True)
+    (root / "index.md").write_text("# Index\n", encoding="utf-8")
+    ctx = SimpleNamespace(settings=SimpleNamespace(home=tmp_path / "home", wiki_dir=str(root), project=None, model="m", provider="p"),
+                          cwd=root, llm=None)
+    owned = dict(wiki_mod.OWNED_PAGES)
+    try:
+        papers, cat = plugin.load(ctx), plugin.load_catalogue(ctx)
+    finally:
+        wiki_mod.OWNED_PAGES.clear()
+        wiki_mod.OWNED_PAGES.update(owned)
+    assert not [t.name for t in papers.tools if t.name.startswith(("repo_", "media_"))] and "repo_list" not in papers.prompt
+    assert {t.name.split("_")[0] for t in cat.tools} == {"repo", "media"} and cat.kinds == ("library",)
+    assert cat.ask_before == ["repo_save", "media_save"] and "repo_list" in cat.prompt and "media_list" in cat.prompt

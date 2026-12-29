@@ -5,7 +5,7 @@ find, fetch, read, summarize, score and backtest research papers, with the libra
 (a `wiki/` of Markdown pages plus `raw/` sources).
 
 It is a SOPHIE plugin in its own repo. SOPHIE finds it through two entry points:
-`sophie_code.plugins` (15 `paper_*`, 5 `book_*`, 3 `repo_*` and 3 `media_*` tools, a prompt section, `/papers`) and `sophie_code.viewer_tabs`
+`sophie_code.plugins` (15 `paper_*`, 5 `book_*`, 3 `repo_*` and 3 `media_*` tools, prompt sections, `/papers`; the repo and media tools are a second plugin, `catalogue`, which a research project leaves out unless `/project tools catalogue`) and `sophie_code.viewer_tabs`
 (the viewer's **Papers**, **Books**, **Repos** and **Media** tabs). It also has a small command line, `sophie-papers`.
 
 ## Install

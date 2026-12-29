@@ -50,8 +50,9 @@ parameters with their numbers, the evidence behind them, and the references (pap
 carries several research labels. `book_list(unread=True)` → `book_facts(file)` (NotebookLM, once) →
 `book_save` → `book_score` (the paper rubric; replicable = its rules are testable with our data). The ranking is
 `synthesis/option-writing-book-review`, written by code.
+"""
 
-## GitHub repos (the repo_* tools)
+CATALOGUE_PROMPT = """## GitHub repos (the repo_* tools)
 Open-source GitHub repositories referenced in our notes get a `source` page too (label "GitHub Repo", `repo_*`
 fields written only by these tools), with a category (`framework`, `data-source`, `risk-model`, `agent-skills`,
 `reference-code`, `infrastructure`) and status (`in-use`, `tried`, `screened`, `open`, `reference`, `rejected`).
@@ -101,23 +102,41 @@ def _command(lib: Library):
                         empty="no papers match", actions={"next": board_, "status": board_, "import": import_})
 
 
-def load(ctx):
-    from sophie_code.extensions import plugins, wiki
+def _library(ctx) -> Library | None:
+    """The wiki's paper library, or None without a wiki. wiki_write_page then refuses its pages and names the tool that owns them."""
+    from sophie_code.extensions import wiki
     from sophie_code.extensions.wiki import WikiStore, resolve_wiki_root
 
-    plugins.require_api(1, "sophie-paper-research")
     root = resolve_wiki_root(getattr(ctx.settings, "wiki_dir", None), ctx.cwd)
     if root is None:
         return None
-    # wiki_write_page refuses paper pages and names the tool that owns them
     wiki.OWNED_PAGES["paper_"] = "paper_save (and paper_score / paper_verdict for the code-written sections)"
     wiki.OWNED_PAGES["book_"] = "book_save (and book_score for the Score section)"
     wiki.OWNED_PAGES["repo_"] = "repo_save (and repo_score for the Score section)"
     wiki.OWNED_PAGES["media_"] = "media_save (and media_score for the Score section)"
-    lib = Library(WikiStore(root), ctx.settings.home)
+    return Library(WikiStore(root), ctx.settings.home)
+
+
+def load(ctx):
+    from sophie_code.extensions import plugins
+
+    plugins.require_api(1, "sophie-paper-research")
+    lib = _library(ctx)
+    if lib is None:
+        return None
+    return plugins.Plugin(name="papers", tools=make_tools(lib, ctx.settings) + make_book_tools(lib, ctx.settings, model_name(ctx.settings)),
+                          ask_before=list(ASK_BEFORE) + BOOK_ASK_BEFORE, prompt=prompt(), commands=[_command(lib)])
+
+
+def load_catalogue(ctx):
+    """The GitHub repo and media lists, on their own: papers and books are step 2 of every research project, these are not,
+    so a project with an area leaves them out (Plugin.kinds; `/project tools catalogue` loads them there)."""
+    from sophie_code.extensions import plugins
+
+    plugins.require_api(4, "sophie-paper-research's catalogue")
+    lib = _library(ctx)
+    if lib is None:
+        return None
     model = model_name(ctx.settings)
-    tools = (make_tools(lib, ctx.settings) + make_book_tools(lib, ctx.settings, model)
-             + make_repo_tools(lib, ctx.settings, model) + make_media_tools(lib, ctx.settings, model))
-    return plugins.Plugin(name="papers", tools=tools,
-                          ask_before=list(ASK_BEFORE) + BOOK_ASK_BEFORE + REPO_ASK_BEFORE + MEDIA_ASK_BEFORE,
-                          prompt=prompt(), commands=[_command(lib)])
+    return plugins.Plugin(name="catalogue", tools=make_repo_tools(lib, ctx.settings, model) + make_media_tools(lib, ctx.settings, model),
+                          ask_before=REPO_ASK_BEFORE + MEDIA_ASK_BEFORE, prompt=CATALOGUE_PROMPT, kinds=("library",))
