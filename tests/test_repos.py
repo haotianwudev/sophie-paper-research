@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sophie_code.extensions.wiki import WikiStore
 
 from sophie_paper_research import repos as rp

@@ -261,6 +261,7 @@ def test_plugin_loads_with_a_wiki_and_the_viewer_tab(wiki):
     store = WikiStore(root)
     code, data = viewer.api("/api/papers", {}, home, store)
     assert code == 200 and {x["slug"] for x in data["papers"]} >= {"bates-2008-market-for-crash-risk"}
+    assert "chinese-a-share" in data["areas"]
     code, one = viewer.api("/api/papers/one", {"slug": ["bates-2008-market-for-crash-risk"]}, home, store)
     assert code == 200 and "Testable Hypothesis" in one["body"]
     assert viewer.api("/api/papers/one", {"slug": ["nope"]}, home, store)[0] == 404

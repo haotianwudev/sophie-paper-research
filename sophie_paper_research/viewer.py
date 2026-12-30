@@ -4,7 +4,7 @@ page, score breakdown and history, linked runs, and the backlog. Read-only."""
 from __future__ import annotations
 
 from sophie_paper_research import score as scoring
-from sophie_paper_research.library import STAGES, Library
+from sophie_paper_research.library import STAGES, TOPICS, Library
 
 
 def _lib(home, store) -> Library | None:
@@ -19,7 +19,7 @@ def api(route: str, qs: dict, home, store) -> tuple[int, object]:
     if route == "/api/papers":
         papers = [p.row() for p in lib.sync()]
         return 200, {"papers": papers, "stages": list(STAGES),
-                     "areas": sorted({p["area"] for p in papers}),
+                     "areas": sorted({p["area"] for p in papers} | set(TOPICS.values())),
                      "rubric": [{"key": k, "weight": w, "high": hi, "low": lo} for k, w, hi, lo in scoring.RUBRIC],
                      "candidates": lib.index.candidate_topics(), "events": lib.index.events(limit=12)}
     if route == "/api/papers/one":

@@ -42,6 +42,7 @@ TOPICS = {
     "portfolio-optimization": "factor-investing",
     "market-making": "market-making",
     "machine-learning": "ai-ml",
+    "chinese-a-share": "chinese-a-share",    # China A-share equities, microstructure, factors, AH premium
 }
 # The ranking page for a field (one table, written by code from the index).
 REVIEW_PAGES = {"options-vol": "synthesis/option-writing-paper-review"}
