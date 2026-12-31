@@ -34,7 +34,7 @@ numbers, data, out-of-sample, costs, risk, replication, limits). NotebookLM is u
 use the facts in the same turn. Score and write pages from them, not from an old page alone.
 **What it means for us:** every `paper_score` writes `for_research`, how the paper can help our research (which
 study or rule it informs, what to test next, what data or feature to add): the page's "How It Can Help Our Research".
-**In a research project** papers and books are step 2 of the nine research steps (`research/rules` in your own wiki): each one read gets a
+**In a research project** papers and books are step 2 of the research steps (`research/rules` in your own wiki): each one read gets a
 row in the project's plan page (data, method, workflow, validation, result, weak points), and `paper_test` serves step 5.
 **Score** each criterion 1-5 with a reason ({rubric_weights}); be strict, most papers are not a 5:
 {rubric}
